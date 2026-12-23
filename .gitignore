@@ -5,3 +5,5 @@ public/guide/
 .wrangler/
 .dev.vars
 *.log
+PASSCODE.txt
+.secrets.json

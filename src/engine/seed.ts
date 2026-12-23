@@ -92,7 +92,7 @@ export function seed(): DB {
       { no: "API-00002", pid: "PJT02200", mod: "PJ", date: "2026-11-18", dept: "IT", party: "S-0003", cash: "", ref: "INV-2207", desc: "Network parts", status: "CLOSED", amount: 20000000, tax: 0, paid: 0, due: "2026-12-18", by: "ADMIN", at: prev, log: [], lines: [] }],
     sj: [], ia: [], assets, budget: { "400-0001": 620000000, "400-0002": 210000000, "400-0003": 60000000, "400-0004": 12000000, "400-0005": 90000000, "500-0001": 75000000, "500-0002": 18000000, "600-0001": 240000000, "600-0003": 15000000, "600-0004": 85000000 },
     events: [{ no: "BQ00001", name: "Sales Meeting", customer: "CMP002", venue: "Meeting A", date: d(0), from: "09:00", to: "16:00", pax: 25, layout: "U-Shape", status: "Definite", amt: 6250000 }],
-    lostFound: [], rec: {}, log: [], missions: {},
+    lostFound: [], rec: {}, log: [], locks: [], stuck: [], missions: {},
     devices: [
       { id: "KITCHEN-HOT", name: "Hot kitchen printer", kind: "Printer", loc: "Main kitchen", ok: true, fault: "", fix: "" }, { id: "BAR-SLIP", name: "Bar slip printer", kind: "Printer", loc: "Lobby bar", ok: true, fault: "", fix: "" }, { id: "FO-LASER", name: "Front office laser printer", kind: "Printer", loc: "Lobby", ok: true, fault: "", fix: "" }, { id: "REST-BILL", name: "Restaurant bill printer", kind: "Printer", loc: "Restaurant cashier", ok: true, fault: "", fix: "" },
       { id: "ENC-01", name: "Key card encoder", kind: "Encoder", loc: "Lobby", ok: true, fault: "", fix: "" }, { id: "FO-PC1", name: "Lobby workstation 1", kind: "Workstation", loc: "Lobby", ok: true, fault: "", fix: "" }, { id: "BACKUP", name: "Backup storage", kind: "Service", loc: "Server room", ok: true, fault: "", fix: "" }],

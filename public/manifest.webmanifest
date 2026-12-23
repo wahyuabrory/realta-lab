@@ -1,0 +1,1 @@
+{ "name": "Realta Lab", "short_name": "Realta Lab", "start_url": "/", "display": "standalone", "background_color": "#0c0c0d", "theme_color": "#0c0c0d", "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }] }

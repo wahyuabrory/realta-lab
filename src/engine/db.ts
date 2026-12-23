@@ -20,7 +20,7 @@ export interface Deposit { no: string; date: string; from: string; paid: string;
 export interface BillItem { code: string; name: string; cat: string; qty: number; price: number; disc: number; sent: number; req: string; split: string; seat: number }
 export interface Bill { no: string; outlet: string; table: string; pax: number; date: string; at: string; room: string; zone: string; items: BillItem[]; billNo?: string; status: "Open" | "Billed" | "Settled" | "Void"; settle: { method: string; amt: number; ref: string; tips: number }[]; by: string; waiter: string; reason?: string; changes: string[] }
 export interface KOrder { id: number; bill: string; outlet: string; table: string; kitchen: string; at: string; items: string[]; status: "New" | "Cooking" | "Served" }
-export type DocStatus = "DRAFT" | "OPEN" | "SUBMITTED" | "APPROVED" | "COMMITTED" | "CLOSED" | "REJECTED" | "DELETED" | "VOID";
+export type DocStatus = "DRAFT" | "OPEN" | "SUBMITTED" | "APPROVED" | "COMMITTED" | "CLOSED" | "REJECTED" | "DELETED" | "VOID" | "HOLD" | "CANCEL";
 export interface DocLine { code: string; name: string; qty: number; price: number; amt: number; side?: "D" | "C"; memo?: string; ref?: string; done?: number; wh?: string }
 export interface Doc {
   no: string; pid: string; mod: string; date: string; dept: string; party: string; cash: string; ref: string; desc: string; status: DocStatus;
@@ -58,6 +58,8 @@ export interface DB {
   docs: Doc[]; sj: SubJ[]; ia: IA[]; assets: Asset[]; budget: Record<string, number>;
   events: { no: string; name: string; customer: string; venue: string; date: string; from: string; to: string; pax: number; layout: string; status: string; amt: number; charged?: boolean }[];
   lostFound: Row[]; rec: Record<string, Row[]>; log: LogRow[]; devices: Device[]; tickets: Ticket[];
+  /** record locks (SAM01300) and logins that did not close (SAM01500) */
+  locks: { user: string; pid: string; at: string; key: string; table: string }[]; stuck: { user: string; pc: string; at: string }[];
   missions: Record<string, { from: number; done?: string }>;
 }
 

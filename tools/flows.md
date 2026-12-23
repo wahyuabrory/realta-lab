@@ -1,0 +1,88 @@
+# Main flows
+
+Short map of how the modules connect. The steps come from the official program pages. Lines marked "(inference)" are my reading of several pages together, so check them with your supervisor or Realta.
+
+## 1. Guest stay (Front Office)
+
+1. `HTT01110` FIT Reservation: make the reservation. Walk-in guest: `HTT01130`. Group: `HTT11110`.
+2. `HTT01510` Rapid Room Assignment, or `HTT01102` FIT Reception Function: assign a room.
+3. `HKT00100` Room Status Update: housekeeping sets the room to a clean status.
+4. `HTT01102`: Check In, then Print Key.
+5. `HTT01102` > Folio: Additional Charge, POS Charge, Payment, Refund, Transfer Transaction.
+6. `HTT01102` or `HTT03520` Rapid Check Out: the folio balance must be zero.
+
+Undo: `HTT03220` Cancel Room Check In, `HTT03510` Cancel Room Check Out.
+Money before arrival: `CST00800` Receive Advance Deposit, later `CST00810` Close Advance Deposit.
+Guest does not come: `HTT21000` Cancel & No Show Charge.
+
+## 2. Restaurant (Point of Sales)
+
+1. `CST00100` Open Cashier. Without an open cashier, an outlet transaction cannot start.
+2. `PST00200` Restaurant Transaction: Add New, add items, Print Kitchen, Print Bill, Settle.
+3. The kitchen follows orders in `PST01100` Kitchen Activity. `PST01000` New Order Monitoring can print an order again.
+4. Settle to a room puts the bill into the guest folio. (inference)
+
+Kitchen print setup for IT: `PSM01000` Kitchen holds the Printer Id and the Print check box. It relates to `PSM00700` Outlet Master.
+
+## 3. Night (Night Audit)
+
+The order is fixed.
+
+1. `NAB00100` Close Day. The program shows a list of open items: arrivals, departures, bills, cashiers. Solve them first.
+2. `NAB01100` Rhapsody Backup.
+3. `HTB00100` Room Charge Update. It runs after Close Day and Backup, and before Night Audit.
+4. `NAB00300` Night Audit Process.
+5. `NAB01200` Download Night Audit Report.
+
+Wrong close day: `NAB00200` Cancel Close Day. Read its conditions first.
+Guest leaves early after the night: `HTB00200` Advance Room.
+
+## 4. Revenue to accounting (Income Audit)
+
+1. `IAT00100` Income Audit Correction: correct the journal if needed.
+2. `IAB00100` Income Audit Transfer to GL. Only a transaction with equal debit and credit can go.
+
+## 5. Buying (Purchasing, Inventory, Accounts Payable)
+
+1. `PJT00110` Purchase Request: Add New, Undraft.
+2. `PJT00190` PR Approval.
+3. `PJT01210` Purchase Order from the request, Undraft, then `PJT01290` PO Approval.
+4. `PJT02100` Receiving Record from the order: Undraft, Approve, Commit. Stock goes up. (inference)
+5. `PJT02200` Purchase Invoice from the receiving record: Undraft, Approve, Commit.
+6. `CBT01400` Wire Transfer Payment To Supplier, or `CBT00400` for cash, `CBT02400` for check.
+
+Daily kitchen goods use `PJT00120` Market List. Store goods use `ICT01100` Store Requisition, `ICT01310` approval, then `ICT02100` Inventory Transfer. Count: `ICT04100` Stock Take.
+
+## 6. Journals to General Ledger
+
+1. Each module sends its journals: `APB01100`, `CBB01100`, `ICB01100`, `PJB01100`.
+2. `GLB01100` Process Sub Module Journal puts them into GL.
+3. Manual journal: `GLT00100` Journal Entry: Submit, then Commit.
+4. Reports: `GLR00400` Trial Balance, `GLR00200` ledger, `GLR01200` financial report.
+
+## 7. Month end
+
+1. `FAB00100` automatic depreciation, `GLB00100` recurring journals.
+2. Send and process all module journals (flow 6).
+3. Each module: Soft Close, check To Do List, then Close. Example: `APB00100`, then `APB00200`.
+4. GL last: `GLB09100` Soft Close, then `GLB09900` Close.
+
+Soft close can be cancelled with Cancel Last Soft Close. A closed period stops new transactions in that period.
+
+## 8. IT support quick answers
+
+| Problem | Open | What to do |
+|---|---|---|
+| Data is locked by another user | `SAM01300` User Locking | Ask the user to close the program. If it is stuck, End Task |
+| User is "already logged in" after a crash | `SAM01500` Login Monitoring | End Task for that user |
+| Forgot password | `SAM01200` User Profile | Reset Password. It works only when the policy in `SAM01400` is By User or None |
+| Account locked after wrong passwords | `SAM01400` Security Profile | Account lockout policy sets the number of tries and the lock time |
+| Program is not in the menu | `SAM01100` Menu Access, `SAM01200` | Check the programs in the menu, then the menu of the user (Assign to Company) |
+| New user | `SAM01200` | Add New, then Assign to Company with company and menu |
+| User is not allowed to open cashier | `CSM00100` | Check the cashier setup |
+| Kitchen does not print | `PSM01000` Kitchen | Compare Printer Id with the Windows printer name, check the Print box, then test the printer |
+| Order must print again | `PST00200` Reprint Kitchen, `PST01000` | Reprint only, do not input the order again |
+| Room must not be sold | `HKT00200` Maintenance Room | Add New with dates. Release it after the repair |
+| Who changed this data | Changes button in the program, `SAI00100` Program History | Read the user and time |
+
+These steps change live data in the hotel. Do them in production only with permission. Practise them in Realta Lab first.
