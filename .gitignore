@@ -1,0 +1,7 @@
+node_modules/
+dist/
+source/
+public/guide/
+.wrangler/
+.dev.vars
+*.log
