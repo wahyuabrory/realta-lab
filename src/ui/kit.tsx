@@ -24,7 +24,7 @@ function Look({ f, v, all, on, id }: { f: F; v: string; all: V; on: (x: string) 
   const name = L.find((x) => x.v === v)?.n ?? "";
   const hit = L.filter((x) => `${x.v} ${x.n}`.toLowerCase().includes(q.toLowerCase())).slice(0, 200);
   return <div className="look"><input id={id} value={v} disabled={f.ro} onChange={(e) => on(e.target.value)} autoComplete="off" /><Btn aria-label={`Find ${f.n}`} disabled={f.ro} onClick={() => { setQ(""); setOpen(true); }}><MoreHorizontal size={16} strokeWidth={1.5} /></Btn><span className="lname" title={name}>{name}</span>
-    {open && <Modal title={f.n} onClose={() => setOpen(false)}><div className="find"><Search size={16} strokeWidth={1.5} /><input autoFocus placeholder="Find code or name" aria-label="Find code or name" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+    {open && <Modal title={f.n} onClose={() => setOpen(false)}><div className="find"><Search size={16} strokeWidth={1.5} /><input autoFocus placeholder="Find code or name" aria-label="Find code or name" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key !== "Enter") return; e.preventDefault(); if (hit[0]) { on(hit[0].v); setOpen(false); } }} /></div>
       <ul className="pick">{hit.map((x) => <li key={x.v}><button type="button" onClick={() => { on(x.v); setOpen(false); }}><b>{x.v}</b><span>{x.n}</span></button></li>)}{!hit.length && <li className="mute pad">{L.length ? "No match" : "No data for this field yet. You can type a value."}</li>}</ul></Modal>}</div>;
 }
 export function Fields({ f, v, on }: { f: F[]; v: V; on: (v: V) => void }) {

@@ -12,8 +12,8 @@ for f in (ROOT / "source/pack").glob("*.json"):
     for h, x in json.loads(f.read_text()).items(): SIZE[h] = (x[2], x[3])
 def one(s):
     s = re.sub(r"\s+", " ", s).strip()
-    s = re.sub(r"[\w.+-]*\(?@[\w.-]+\.\w+", "(e-mail)", s)  # the guide shows sample contact data: do not keep it
-    return re.sub(r"(?<![\d.,-])(?:\+62|08)[\d -]{6,}\d?", "(phone)", s)
+    s = re.sub(r"[\w.+-]*\(?@[\w.-]+\.\w+", "(e-mail)", s); s = re.sub(r"(?i)(password \| )(?=\S*[A-Z]*\d)[A-Z0-9]{5,}\b|(?<=Password \| )RGCRSV", "Password | (hidden)", s)  # the guide shows sample contact data: do not keep it
+    return re.sub(r"(?<![\d,-])(?:\+62|08)[\d -]{6,}\d?", "(phone)", s)
 safe = lambda s: re.sub(r"[^\w &().-]", " ", s).strip()
 def fname(p): return f"{p['id']} {one(safe(p['name']))}.md"
 folder = lambda m: f"{m} {MODS[m]}"
