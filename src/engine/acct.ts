@@ -150,20 +150,22 @@ export function cancelSoft(db: DB, mod: string) { const p = db.periods[mod]!; ne
 export function closePeriod(db: DB, mod: string) { const p = db.periods[mod]!; need(p.soft === p.cur, "Run Soft Close first"); need(period(db.sysDate) > p.cur, `System date is ${fmtDate(db.sysDate)}. ${fmtPeriod(p.cur)} is not finished`); const t = periodTodo(db, mod); need(!t.length, `To Do List: ${t[0]}`); if (mod === "GL" && db.periods.PJ!.cur === p.cur) db.periods.PJ = { cur: nextPeriod(p.cur), soft: null }; p.cur = nextPeriod(p.cur); p.soft = null; } // PJ has only a soft close program
 export { prevPeriod };
 
+/** the easy way to an empty to do list of the day: pay, check out, no show, release. Then close the day */
+export function clearDay(db: DB) {
+  if (!fo.myShift(db)) { const last = Math.max(0, ...db.shifts.filter((s) => s.user === "NAUDIT" && s.date === db.sysDate).map((s) => s.shift)); db.shifts.push({ user: "NAUDIT", date: db.sysDate, shift: last + 1, beg: 0, status: "Open", openAt: now() }); }
+  for (const b of db.bills) if (b.status === "Open" || b.status === "Billed") { if (!b.items.length) { b.status = "Void"; b.reason = "Auto"; continue; } b.billNo ??= next(db, "billno", "BL"); b.status = "Billed"; fo.settle(db, b.no, "Cash", fo.billTotal(b).amt - fo.billPaid(b), {}); }
+  for (const m of db.maint) if (!m.released && m.to <= db.sysDate) m.released = true;
+  for (const e of db.events) if (e.date <= db.sysDate && ["Definite", "Registered"].includes(e.status)) { if (!e.charged) chargeEvent(db, e.no); const b = fo.bal(db, e.no); if (b) fo.payFolio(db, e.no, "Bank Transfer", b, { ref: "AUTO" }); if (e.status === "Registered") { e.status = "Check Out"; e.closedAt = db.sysDate; } }
+  for (const l of see(db, "HKT00500")) if (l.status === "Outstanding" && !fo.inHouse(db).some((r) => r.room === l.room_number && r.dep > db.sysDate)) { l.status = "Returned"; l.returned = db.sysDate; }
+  for (const r of db.rsv) { if (["Definite", "Tentative"].includes(r.status) && r.arr <= db.sysDate) fo.noShow(db, r.id); else if (r.status === "In House" && r.dep <= db.sysDate) { const b = fo.bal(db, r.id); if (b) fo.payFolio(db, r.id, "Cash", b, { ref: "AUTO" }); fo.checkOut(db, r.id); } }
+  for (const g of db.groupsM) { if (g.status === "Registered" && g.dep <= db.sysDate) { const f = `GM-${g.code}`, b = fo.bal(db, f); if (b) fo.payFolio(db, f, "Bank Transfer", b, { ref: "AUTO" }); if (!db.rsv.some((r) => r.group === g.code && r.status === "In House")) g.status = "Check Out"; else g.dep = addDays(db.sysDate, 1); } }
+  for (const x of see(db, "GFPLAY")) if (String(x.date) <= db.sysDate && ["Definite", "Tentative", "Bag Drop"].includes(String(x.status))) x.status = "No Show"; else if (["Checked In", "On Course", "Finish"].includes(String(x.status))) { const b = fo.bal(db, String(x.id)); if (b) fo.line(db, { folio: String(x.id), code: "PAYMENT", desc: "Payment Cash", amt: -b, pay: "Cash", ref: "AUTO" }); x.status = "Check Out"; }
+  for (const s of db.shifts) if (s.status === "Open") { s.status = "Closed"; s.closeAt = now(); } fo.closeDay(db);
+}
 /** Lab helper: finish one hotel day with simple choices, so month end can be practised. */
 export function autoDay(db: DB) {
   const keep = db.user; db.user = "NAUDIT"; try {
-    if (!db.auditDate) {
-      if (!fo.myShift(db)) { const last = Math.max(0, ...db.shifts.filter((s) => s.user === "NAUDIT" && s.date === db.sysDate).map((s) => s.shift)); db.shifts.push({ user: "NAUDIT", date: db.sysDate, shift: last + 1, beg: 0, status: "Open", openAt: now() }); }
-      for (const b of db.bills) if (b.status === "Open" || b.status === "Billed") { if (!b.items.length) { b.status = "Void"; b.reason = "Auto"; continue; } b.billNo ??= next(db, "billno", "BL"); b.status = "Billed"; fo.settle(db, b.no, "Cash", fo.billTotal(b).amt - fo.billPaid(b), {}); }
-      for (const m of db.maint) if (!m.released && m.to <= db.sysDate) m.released = true;
-      for (const e of db.events) if (e.date <= db.sysDate && ["Definite", "Registered"].includes(e.status)) { if (!e.charged) chargeEvent(db, e.no); const b = fo.bal(db, e.no); if (b) fo.payFolio(db, e.no, "Bank Transfer", b, { ref: "AUTO" }); if (e.status === "Registered") { e.status = "Check Out"; e.closedAt = db.sysDate; } }
-      for (const l of see(db, "HKT00500")) if (l.status === "Outstanding" && !fo.inHouse(db).some((r) => r.room === l.room_number && r.dep > db.sysDate)) { l.status = "Returned"; l.returned = db.sysDate; }
-      for (const r of db.rsv) { if (["Definite", "Tentative"].includes(r.status) && r.arr <= db.sysDate) fo.noShow(db, r.id); else if (r.status === "In House" && r.dep <= db.sysDate) { const b = fo.bal(db, r.id); if (b) fo.payFolio(db, r.id, "Cash", b, { ref: "AUTO" }); fo.checkOut(db, r.id); } }
-      for (const g of db.groupsM) { if (g.status === "Registered" && g.dep <= db.sysDate) { const f = `GM-${g.code}`, b = fo.bal(db, f); if (b) fo.payFolio(db, f, "Bank Transfer", b, { ref: "AUTO" }); if (!db.rsv.some((r) => r.group === g.code && r.status === "In House")) g.status = "Check Out"; else g.dep = addDays(db.sysDate, 1); } }
-      for (const x of see(db, "GFPLAY")) if (String(x.date) <= db.sysDate && ["Definite", "Tentative", "Bag Drop"].includes(String(x.status))) x.status = "No Show"; else if (["Checked In", "On Course", "Finish"].includes(String(x.status))) { const b = fo.bal(db, String(x.id)); if (b) fo.line(db, { folio: String(x.id), code: "PAYMENT", desc: "Payment Cash", amt: -b, pay: "Cash", ref: "AUTO" }); x.status = "Check Out"; }
-      for (const s of db.shifts) if (s.status === "Open") { s.status = "Closed"; s.closeAt = now(); } fo.closeDay(db);
-    }
+    if (!db.auditDate) clearDay(db);
     if (db.backup !== db.auditDate) db.backup = db.auditDate; if (db.roomCharge !== db.auditDate) fo.roomChargeUpdate(db); fo.nightAudit(db, useRecipe);
   } finally { db.user = keep; }
 }
