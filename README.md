@@ -9,7 +9,7 @@ A practice hotel for people who must learn Realta Rhapsody, the hotel system. Yo
 - **Open every program of the guide.** 929 program codes, with the same names and codes as Rhapsody.
 - **Work as 26 people.** Each person has a menu, a job list and a position. A floor supervisor cannot approve, and a manager cannot approve their own request.
 - **Follow one request through the hotel.** Request, approval, order, receiving, invoice, payment, ledger. Coworkers sign, refuse, or ask a question.
-- **Solve 24 cases with wrong data.** They go from easy to very, very hard. Only the hotel data decides if a case is solved.
+- **Solve 61 cases with wrong data.** Typing mistakes, two departments that do not agree, wrong setup, a power cut, and a last night with five random problems. Only the hotel data decides if a case is solved.
 - **Come back each day.** New tasks, five questions, a weekly mission, levels, milestones and achievements.
 
 | | |
