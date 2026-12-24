@@ -4,7 +4,7 @@ import { addDays, by, fmtDate, hm, need, now, type DB, type Room } from "../engi
 import * as fo from "../engine/fo";
 import * as op from "../engine/ops";
 import { param, pick, reasons, rec, see, tab as T } from "../engine/tables";
-import { ask, Bar, Btn, Facts, Tabs, type F, type V } from "./kit";
+import { askOn, Bar, Btn, Facts, Tabs, type F, type V } from "./kit";
 import { List, type Act, type Scr } from "./list";
 import { lines } from "./front";
 import { slip } from "./papers";
@@ -15,7 +15,7 @@ const flags = (r: Room, db: DB) => [op.hkFlag(db, r) && "Discrepancy", r.dnd && 
 
 export function RoomStatus({ pid }: P) { const [t, setT] = useState("Room Status"); return pid === "HKT00100" ? <><Tabs list={["Room Status", "Maintenance", "Don't Disturb"]} cur={t} on={setT} />{t === "Room Status" ? <Rack pid={pid} /> : t === "Maintenance" ? <Maintenance pid={pid} /> : <Dnd pid={pid} />}</> : pid === "HKT00300" ? <Dnd pid={pid} /> : <Rack pid={pid} />; }
 function Rack({ pid }: P) {
-  const db = useDb(), [sel, setSel] = useState<string[]>([]), [fl, setFl] = useState("All"), [st, setSt] = useState("All"), [more, setMore] = useState(false), boyP = pid === "HKT00600", floors = [...new Set(db.rooms.map((r) => r.floor))];
+  const db = useDb(), [sel, setSel] = useState<string[]>([]), [fl, setFl] = useState("All"), [st, setSt] = useState("All"), [more, setMore] = useState(false), boyP = pid === "HKT00600", floors = [...new Set(db.rooms.map((r) => r.floor))], ask = askOn([...sel].sort().join());
   const see1 = (r: Room) => { const o = fo.occupant(db, r.no), m = fo.maintOn(db, r.no, db.sysDate); return st === "All" || r.hk === st || (st === "Vacant" ? !o && !m : st === "Occupied" ? !!o : st === "Maintenance" ? !!m : flags(r, db).includes(st)); };
   const rooms = db.rooms.filter((r) => (fl === "All" || r.floor === fl) && see1(r)), one = sel.length === 1 ? by(db.rooms, "no", sel[0]!) : undefined, occ = one && fo.occupant(db, one.no);
   const A = (act: string, f: (d: DB, no: string) => void) => { const y = run(pid, act, (d) => { need(sel.length, "Select a room first"); sel.forEach((n) => f(d, n)); }, { key: sel.join(" ") }); if (y) setSel([]); return y; };

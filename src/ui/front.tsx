@@ -5,7 +5,7 @@ import * as fo from "../engine/fo";
 import * as op from "../engine/ops";
 import { level, loyal } from "../engine/loyalty";
 import { pick, reasons, rec, see, tab as T } from "../engine/tables";
-import { ask, Bar, Btn, cols, Facts, Fields, Grid, type F, type V } from "./kit";
+import { askOn, Bar, Btn, cols, Facts, Fields, Grid, Restored, useDraft, type F, type V } from "./kit";
 import { List, type Act, type Scr } from "./list";
 import { Folio } from "./folio";
 import { confLetter, receipt, regCard } from "./papers";
@@ -64,7 +64,7 @@ const inTab = (r: Rsv, t: string, d: string) => (t === "Reservation" ? STAT.incl
 export function Reservations({ pid }: P) { const { arg, db } = useS(), f = !!arg && (!!by(db.rsv, "id", arg) && ["In House", "Checked Out"].includes(by(db.rsv, "id", arg)!.status)); return f ? <><Bar><Btn onClick={() => go(pid)}>Back to list</Btn></Bar><Folio pid={pid} /></> : <RsvList pid={pid} />; }
 function RsvList({ pid }: P) {
   const db = useDb(), group = pid === "HTT06100", house = pid === "HTT01140", rapid = ["HTT03210", "HTT03520", "HTT01510", "HTT03220", "HTT03510"].includes(pid), A = rsvActs(db);
-  const add = (walk = false, copy?: V) => ask(walk ? "Walk In Guest" : house ? "House Use Reservation" : "FIT Reservation", rsvF(db, { group, walk, house }),
+  const add = (walk = false, copy?: V) => askOn(String(copy?.id ?? ""))(walk ? "Walk In Guest" : house ? "House Use Reservation" : "FIT Reservation", rsvF(db, { group, walk, house }),
     copy ? { ...copy, id: undefined, room: "", qty: 1, status: "Definite", arr: copy.arr < db.sysDate ? db.sysDate : copy.arr, dep: copy.arr < db.sysDate ? addDays(db.sysDate, Math.max(1, nights(copy.arr, copy.dep))) : copy.dep } : { status: "Definite", title: "Mr", sex: "M", arr: db.sysDate, dep: addDays(db.sysDate, 1), adl: 1, chd: 0, qty: 1, type: db.roomTypes[0]!.code, rate: house ? "HOUSE" : "RACKBF", seg: "FIT", src: walk ? "Walk In" : "Direct", pov: "BUS", gtd: "None", pay: "Cash" },
     (v) => run(pid, walk ? "Walk In" : "Add New", (d) => { if (group) need(v.group, 'Field "Group Code" is required'); const x = withGuest(d, v), keep = Object.fromEntries(rsvF(d, { group, walk, house }).map((f) => [f.k, x[f.k]]).filter((y) => y[1] !== undefined && y[1] !== "")); const co = !!keep.cashOnly; return fo.saveRsv(d, { ...keep, cashOnly: co || undefined, ...(co ? { outlet: false, limit: undefined } : keep.limit ? { limit: Number(keep.limit) } : {}), walkIn: walk || undefined, houseUse: house || undefined }); }, { ok: (x) => `Reservation ${x.no} is saved` }), { ok: "Save", wide: true });
   const cancelF: F[] = [{ k: "type", n: "Cancellation Type", t: "opts", o: ["By Guest", "By Hotel"] }, { k: "why", n: "Cancellation Reason", t: "opts", o: reasons(db, "Cancellation") }];
@@ -90,7 +90,7 @@ function RsvList({ pid }: P) {
 }
 
 export function Cashier({ pid }: P) {
-  const db = useDb(), [u, setU] = useState(db.user), S = db.shifts.filter((x) => x.user === u && x.date === db.sysDate), s = S.at(-1), m = fo.cashSummary(db, u, db.sysDate); const pw: F = { k: "pw", n: "Password", t: "password" };
+  const db = useDb(), [u, setU] = useState(db.user), S = db.shifts.filter((x) => x.user === u && x.date === db.sysDate), s = S.at(-1), m = fo.cashSummary(db, u, db.sysDate), ask = askOn(u); const pw: F = { k: "pw", n: "Password", t: "password" };
   return <div className="split"><section><h3>Cashier</h3><Grid cols={cols("id:User|name:Name|st:Status")} rows={db.users.filter((x) => x.cashier).map((x) => ({ id: x.id, name: x.name, st: db.shifts.filter((y) => y.user === x.id && y.date === db.sysDate).at(-1)?.status ?? "Not Open" }))} sel={u} onSel={setU} /></section>
     <section><h3>{by(db.users, "id", u)?.name}</h3><Bar>
       <Btn kind="main" disabled={s?.status === "Open"} onClick={() => ask("Open Cashier", [{ k: "shift", n: "Shift", t: "num" }, pw, { k: "sec", n: "Secondary Cashier", t: "check" }, { k: "pri", n: "Primary Cashier", t: "look", src: "Cashier", show: (v) => v.sec }, { k: "beg", n: "Beginning Balance", t: "num" }], { shift: (s?.shift ?? 0) + 1, beg: 500000 }, (v) => run(pid, "Open Cashier", (d) => fo.openCashier(d, u, v.pw ?? "", Number(v.shift), Number(v.beg), v.sec ? v.pri : ""), { key: u }), { note: "Every practice user has the password: latihan" })}>Open Cashier</Btn>
@@ -112,15 +112,15 @@ export function Deposits({ pid }: P) {
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const monOf = (d: string) => { const w = new Date(`${d}T00:00:00Z`).getUTCDay(); return addDays(d, -(w === 0 ? 6 : w - 1)); };
 export function RateSchedule({ pid }: P) {
-  const db = useDb(), groups = pick(db, "HTM03310"), [p, setP] = useState<V>(() => ({ day: db.sysDate, group: groups[0]?.[0] ?? "PUB" })), [start, setStart] = useState(() => monOf(db.sysDate)), [ch, setCh] = useState<Record<string, string>>({});
-  const grp = String(p.group || groups[0]?.[0] || "PUB"), classes: [string, string][] = T(db, "HTM03300").map((x) => [String(x.code), `${x.code} ${x.description}`]), dates = Array.from({ length: 28 }, (_, i) => addDays(start, i)), dirty = Object.keys(ch).length;
+  const db = useDb(), groups = pick(db, "HTM03310"), [p, setP] = useState<V>(() => ({ day: db.sysDate, group: groups[0]?.[0] ?? "PUB" })), [start, setStart] = useState(() => monOf(db.sysDate));
+  const grp = String(p.group || groups[0]?.[0] || "PUB"), [ch, setCh, back] = useDraft(`dates|${grp}`), ask = askOn(grp), classes: [string, string][] = T(db, "HTM03300").map((x) => [String(x.code), `${x.code} ${x.description}`]), dates = Array.from({ length: 28 }, (_, i) => addDays(start, i)), dirty = Object.keys(ch).length;
   const saved = (d: string) => String(see(db, pid).find((x) => x.id === `${grp}|${d}`)?.cls ?? ""), cls = (d: string) => ch[d] ?? saved(d);
   const putRows = (d: DB, g: string, list: [string, string][]) => { const L = rec(d, pid), at = now(); for (const [date, c] of list) { const id = `${g}|${date}`, row = { id, group: g, date, cls: c, by: d.user, at }, o = L.find((x) => x.id === id); if (o) Object.assign(o, row); else L.push(row); } };
-  const edit = (d: string) => ask("Update Data", [{ k: "cls", n: "Rate Class", t: "opts", o: classes }], { cls: cls(d) || classes[0]?.[0] || "" }, (v) => { if (!v.cls) { say("Rate Class is required", true); return false; } setCh((x) => ({ ...x, [d]: String(v.cls) })); }, { ok: "Save", note: `${fmtDate(d)}, group ${grp}` });
+  const edit = (d: string) => askOn(`${grp}|${d}`)("Update Data", [{ k: "cls", n: "Rate Class", t: "opts", o: classes }], { cls: cls(d) || classes[0]?.[0] || "" }, (v) => { if (!v.cls) { say("Rate Class is required", true); return false; } setCh({ ...ch, [d]: String(v.cls) }); }, { ok: "Save", note: `${fmtDate(d)}, group ${grp}` });
   const save = () => { const list = Object.entries(ch); if (!list.length) return; if (run(pid, "Save", (d) => { for (const [, c] of list) need(c, "Rate Class is required"); putRows(d, grp, list); }, { key: grp, ok: `${list.length} dates are saved` })) setCh({}); };
   const rapid = () => ask("Rapid Update", [{ k: "from", n: "From Date", t: "date" }, { k: "to", n: "To Date", t: "date" }, { k: "group", n: "Rate Class Group", t: "opts", o: groups }, { k: "cls", n: "Rate Class", t: "opts", o: classes }], { from: db.sysDate, to: addDays(db.sysDate, 6), group: grp, cls: classes[0]?.[0] ?? "" }, (v) => run(pid, "Rapid Update", (d) => { need(v.group, 'Field "Rate Class Group" is required'); need(v.cls, "Rate Class is required"); need(v.from && v.to && v.from <= v.to, "From Date is after To Date"); need(v.from >= d.sysDate, "From Date is in the past"); const list: [string, string][] = []; for (let x = String(v.from); x <= String(v.to) && list.length < 366; x = addDays(x, 1)) list.push([x, String(v.cls)]); putRows(d, String(v.group), list); }, { key: String(v.group), ok: "Rate schedule is updated" }), { ok: "Save" });
   const logs = see(db, pid).filter((x) => x.group === grp).sort((a, b) => String(b.at ?? "").localeCompare(String(a.at ?? ""))).slice(0, 60);
-  return <><Fields f={[{ k: "day", n: "Goto Date", t: "date" }, { k: "group", n: "Rate Class Group", t: "opts", o: groups, ro: dirty > 0 }]} v={p} on={setP} />
+  return <><Fields f={[{ k: "day", n: "Goto Date", t: "date" }, { k: "group", n: "Rate Class Group", t: "opts", o: groups, ro: dirty > 0 }]} v={p} on={setP} />{back && <Restored on={() => setCh({})} />}
     <Bar><Btn kind="main" disabled={!dirty} onClick={save}>Save</Btn><Btn disabled={!dirty} onClick={() => setCh({})}>Cancel</Btn><Btn onClick={rapid}>Rapid Update</Btn>
       <Btn onClick={() => { if (!p.day) return; setStart(monOf(String(p.day))); }}>Go to Date</Btn><Btn onClick={() => setStart(addDays(start, 28))}>Next Page</Btn>
       <Btn onClick={() => ask("Changes", [], {}, () => {}, { ok: "Close", note: lines(logs.map((x) => `${dt(String(x.at ?? ""))} ${x.by}: ${fmtDate(String(x.date))} ${x.cls}`)) })}>Changes</Btn>

@@ -50,6 +50,20 @@ const local = () => {
   catch { if (!quotaWarned) { quotaWarned = true; say("This device has no local storage space left. Your work still saves to the cloud.", true); } }
 };
 
+/** text of open forms, kept on this device only. The key has the person, the case, the program and the record, so text never moves to another record */
+type Draft = Record<string, any>;
+const FORMS = LS + "-forms", WEEK = 7 * 864e5;
+const drafts = () => Object.entries(read<Record<string, { at: number; v: Draft }>>(FORMS) ?? {}).filter(([, x]) => x?.at > Date.now() - WEEK && !!x.v && typeof x.v === "object");
+export const draftKey = (k: string) => [s.db.user, s.db.cas?.at ?? "", s.cur, s.arg, k].join("|");
+export const draftOf = (key: string): Draft | undefined => drafts().find(([k]) => k === key)?.[1].v;
+let formWarned = false;
+/** an empty value removes the text */
+export function keepDraft(key: string, v: Draft = {}) {
+  const L = drafts().filter(([k]) => k !== key); if (Object.keys(v).length) L.push([key, { at: Date.now(), v }]);
+  try { localStorage.setItem(FORMS, JSON.stringify(Object.fromEntries(L.slice(-40)))); }
+  catch { if (!formWarned) { formWarned = true; say("This device has no local storage space left. Text in open forms is not kept", true); } }
+}
+
 /** colors of this device. CSS uses light-dark(), so color-scheme on the page is the only switch */
 const DARK = matchMedia("(prefers-color-scheme: dark)"), BARS = { light: "#ffffff", dark: "#0c0c0d" };
 export const isDark = () => (s.theme === "system" ? DARK.matches : s.theme === "dark");
@@ -86,7 +100,7 @@ export const actAs = (id: string) => run("login", "Switch User", (db) => { const
 /** coworkers answer while this page has the focus, so two devices do not answer at the same time */
 setInterval(() => { if (document.visibilityState !== "visible" || !document.hasFocus() || !ready(s.db)) return; let T: string[] = []; run("office", "Answer", (db) => { T = work(db); }, { ok: () => T.join(". ") || "Your coworkers are busy" }); }, 5000);
 export const toggleMenu = () => { if (innerWidth >= 1100) localStorage.setItem("realta-lab-1-menu", s.menu ? "0" : "1"); set({ menu: !s.menu }); };
-export function reset() { s = { ...s, db: keepGame(s.db, up(seed())), dirty: true }; local(); later(); say(`${HOTEL.name} is back to day one`); }
+export function reset() { localStorage.removeItem(FORMS); s = { ...s, db: keepGame(s.db, up(seed())), dirty: true }; local(); later(); say(`${HOTEL.name} is back to day one`); }
 
 /** a big hotel is packed before it goes to the cloud, about ten times smaller */
 async function pack(db: DB) { const text = JSON.stringify(db); if (typeof CompressionStream === "undefined" || text.length < 200_000) return text; const b = new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer()); let x = ""; for (let i = 0; i < b.length; i += 8192) x += String.fromCharCode(...b.subarray(i, i + 8192)); return JSON.stringify({ sysDate: db.sysDate, rsv: [], gz: btoa(x) }); }

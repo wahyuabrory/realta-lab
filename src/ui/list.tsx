@@ -3,7 +3,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import type { DB } from "../engine/db";
 import { by, fmtDate, money, now, dt } from "../engine/db";
 import { PV, type PVKey } from "../engine/practice";
-import { ask, Bar, Btn, cols, Facts, Fields, Grid, PracticeNote, Tabs, type F, type V } from "./kit";
+import { askOn, Bar, Btn, cols, Facts, Fields, Grid, PracticeNote, Tabs, type F, type V } from "./kit";
 import { go, run, say, set, useDb, useS } from "./store";
 
 export interface Act { n: string; main?: boolean; bad?: boolean; f?: F[] | ((d: DB, r: V) => F[]); v?: (d: DB, r: V) => V; note?: ReactNode | ((d: DB, r: V) => ReactNode); need?: 0 | 1 | 2; when?: (r: V, d: DB) => boolean; wide?: boolean; ok?: string | ((r: unknown) => string); save?: string; run?: (d: DB, r: V, v: V, ids: string[]) => unknown; paper?: (d: DB, r: V) => Paper | null; go?: (r: V) => [string, string?]; on?: (d: DB, r: V, ids: string[]) => void; hide?: (r: V, d: DB) => boolean }
@@ -16,7 +16,7 @@ export function List({ s, pid }: { s: Scr; pid: string }) {
   const press = (a: Act) => {
     const r = row ?? {}; if (a.on) return a.on(db, r, L); if (a.go) { const [x, y] = a.go(r); return go(x, y); } if (a.paper) { const x = a.paper(db, r); return x && run(pid, a.n, () => 0, { key: L[0], ok: `${a.n} is ready` }) && paper(x); }
     const f = typeof a.f === "function" ? a.f(db, r) : a.f, note = typeof a.note === "function" ? a.note(db, r) : a.note, act = (v: V) => { const y = run(pid, a.n, (d) => a.run?.(d, rows.find((z) => String(z[k]) === L[0]) ? s.rows(d, t, p).find((z) => String(z[k]) === L[0]) ?? {} : {}, v, L), { key: L.join(" "), ok: a.ok }); if (y && a.need === 2) setSel([]); return y; };
-    if (f || note || a.bad) ask(a.n, f ?? [], a.v?.(db, r) ?? {}, act, { ok: a.save ?? (a.bad ? a.n : f ? "Save" : a.run ? "Process" : "Close"), wide: a.wide ?? (f?.length ?? 0) > 8, note }); else act({});
+    if (f || note || a.bad) askOn(`${t}|${a.need === 0 ? "" : [...L].sort().join()}`)(a.n, f ?? [], a.v?.(db, r) ?? {}, act, { ok: a.save ?? (a.bad ? a.n : f ? "Save" : a.run ? "Process" : "Close"), wide: a.wide ?? (f?.length ?? 0) > 8, note }); else act({});
   };
   const cut = A.length > 9 ? 7 : 9, btn = (a: Act) => { const n = a.need ?? 1, off = n === 1 ? L.length !== 1 || (a.when ? !a.when(row!, db) : false) : n === 2 ? !L.length : false; return <Btn key={a.n} kind={a.main ? "main" : a.bad ? "bad" : ""} disabled={off} onClick={() => press(a)}>{a.n}</Btn>; };
   return <>{s.note && <p className="note">{s.note}</p>}{s.filter && <Fields f={s.filter} v={p} on={setP} />}{s.facts && <Facts items={s.facts(db, p)} />}{T.length > 1 && <Tabs list={T} cur={t} on={(x) => { setT(x); setSel([]); }} />}

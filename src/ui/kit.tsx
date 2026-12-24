@@ -4,7 +4,7 @@ import { fmtDate, money, type DB } from "../engine/db";
 import { lookup } from "../engine/masters";
 import { PV, type PVKey } from "../engine/practice";
 import type { Col } from "../engine/reports2";
-import { barred, get, say, set, useDb, useS } from "./store";
+import { barred, draftKey, draftOf, get, keepDraft, say, set, useDb, useS } from "./store";
 
 export type V = Record<string, any>; // form values: each engine function validates its own input
 export interface F { k: string; n: string; t?: "text" | "num" | "date" | "time" | "check" | "opts" | "area" | "look" | "password" | "period"; o?: (string | [string, string])[]; src?: string; list?: (db: DB, v: V) => { v: string; n: string }[]; ro?: boolean; h?: string; wide?: boolean; max?: number; show?: (v: V) => boolean }
@@ -69,12 +69,23 @@ export const Facts = ({ items }: { items: [string, ReactNode, string?][] }) => <
 export const PracticeNote = ({ k }: { k: PVKey }) => <p className="note practice">{PV[k]}</p>;
 
 // one dialog for every program button: ask("Move Room", fields, start values, action)
-interface Ask { title: string; f: F[]; v: V; ok: string; note?: ReactNode; wide?: boolean; go: (v: V) => boolean | void }
+interface Ask { key?: string; title: string; f: F[]; v: V; ok: string; note?: ReactNode; wide?: boolean; go: (v: V) => boolean | void }
 let show1: (a: Ask | null) => void = () => {};
-export const ask = (title: string, f: F[], v: V, go: (v: V) => boolean | void, o: { ok?: string; note?: ReactNode; wide?: boolean } = {}) => { set({ msg: null }); show1({ title, f, v, go, ok: o.ok ?? "Process", note: o.note, wide: o.wide }); };
+export const ask = (title: string, f: F[], v: V, go: (v: V) => boolean | void, o: { ok?: string; note?: ReactNode; wide?: boolean; key?: string } = {}) => { set({ msg: null }); show1({ key: o.key === undefined || !f.length ? undefined : draftKey(`${title}|${o.key}`), title, f, v, go, ok: o.ok ?? "Process", note: o.note, wide: o.wide }); };
+/** ask for one record. The key names the record, and the typed text comes back only for the same key. Without a key, nothing is kept */
+export const askOn = (key: string): typeof ask => (title, f, v, go, o) => ask(title, f, v, go, { key, ...o });
+/** the values that are different from the start values */
+export const changed = (a: V, b: V): V => Object.fromEntries(Object.entries(b).filter(([k, x]) => JSON.stringify(x ?? "") !== JSON.stringify(a[k] ?? "")));
+export const Restored = ({ on }: { on: () => void }) => <p className="note">Your earlier text is back. <button type="button" className="link" onClick={on}>Start again</button></p>;
+/** values of a form on the page itself. A new name loads the text of that name */
+export function useDraft(name: string): [V, (v: V) => void, boolean] {
+  const key = draftKey(name), load = () => { const v = draftOf(key); return { key, v: v ?? {}, back: !!v }; }, [x, setX] = useState(load); let cur = x; if (x.key !== key) { cur = load(); setX(cur); }
+  return [cur.v, (v) => { setX({ key, v, back: cur.back && Object.keys(v).length > 0 }); keepDraft(key, v); }, cur.back];
+}
 export function AskHost() {
-  const [a, setA] = useState<Ask | null>(null), [v, setV] = useState<V>({}), { msg } = useS(); show1 = (x) => { setA(x); setV(x?.v ?? {}); };
+  const [a, setA] = useState<Ask | null>(null), [v, setV] = useState<V>({}), [back, setBack] = useState(false), { msg } = useS(); show1 = (x) => { const d = x?.key ? draftOf(x.key) : undefined; setA(x); setV({ ...x?.v, ...d }); setBack(!!d); };
+  const drop = (x: Ask) => { if (x.key) keepDraft(x.key); }, type = (x: V) => { setV(x); if (a?.key) keepDraft(a.key, changed(a.v, Object.fromEntries(Object.entries(x).filter(([k]) => !a.f.some((f) => f.k === k && f.t === "password"))))); };
   if (!a) return null;
-  return <Modal key={a.title} title={a.title} wide={a.wide} onClose={() => setA(null)}><form onSubmit={(e) => { e.preventDefault(); const cur = a; if (a.go(v) !== false) setA((x) => (x === cur ? null : x)); }}>{a.note && <div className="note">{a.note}</div>}<Fields f={a.f} v={v} on={setV} />
-    {msg?.bad && <p className="red shake" key={msg.n} role="alert">{msg.text}</p>}<footer><Btn onClick={() => setA(null)}>Cancel</Btn><button className="btn main">{a.ok}</button></footer></form></Modal>;
+  return <Modal key={a.title} title={a.title} wide={a.wide} onClose={() => setA(null)}><form onSubmit={(e) => { e.preventDefault(); const cur = a; if (a.go(v) !== false) { drop(cur); setA((x) => (x === cur ? null : x)); } }}>{back && <Restored on={() => { drop(a); setV(a.v); setBack(false); }} />}{a.note && <div className="note">{a.note}</div>}<Fields f={a.f} v={v} on={type} />
+    {msg?.bad && <p className="red shake" key={msg.n} role="alert">{msg.text}</p>}<footer><Btn onClick={() => { drop(a); setA(null); }}>Cancel</Btn><button className="btn main">{a.ok}</button></footer></form></Modal>;
 }

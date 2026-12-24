@@ -12,7 +12,7 @@ import { answerAsk, askMaker, away, doNow, first, follow, forMe, handOver, nextS
 import { DEPTS, nameOf } from "../engine/people";
 import { FLOWS, helpDoc, jobs } from "../engine/roles";
 import { own as ownRows, rec, see, tab } from "../engine/tables";
-import { ask, Bar, Btn, cols, Facts, Grid, Modal, PracticeNote, Tabs, type V } from "./kit";
+import { ask, askOn, Bar, Btn, cols, Facts, Grid, Modal, PracticeNote, Tabs, type V } from "./kit";
 import { hue } from "./hue";
 import { paper } from "./list";
 import { docPaper } from "./papers";
@@ -38,16 +38,16 @@ export function NextStep({ d }: { d: Doc }) {
       {sign && !mine && other && <Btn onClick={() => act("Follow Up", (x) => follow(x, d.no))}><Send {...I} size={16} />Follow up</Btn>}{sign && !mine && other && isSuper(db, d.by) && !d.wait && <Btn onClick={() => act("Hand Over", (x) => handOver(x, d.no))}>Give it to {first(db, other)}</Btn>}
       {!mine && other && !n.later && <Btn onClick={() => actAs(other)}>Work as {first(db, other)}</Btn>}{other && !n.later && (sign || n.run) && <Btn onClick={() => act("Do It Now", (x) => doNow(x, d.no))}>Let {first(db, other)} do it now</Btn>}</Bar></div>;
 }
-const Answer = ({ d }: { d: Doc }) => <Btn kind="main" onClick={() => ask("Answer the question", [{ k: "t", n: "Additional Notes", t: "area" }], {}, (v) => run<string>("desk", "Answer", (x) => answerAsk(x, d.no, v.t ?? ""), { key: d.no, ok: text }), { ok: "Send answer", note: d.ask?.q })}>Answer</Btn>;
+const Answer = ({ d }: { d: Doc }) => <Btn kind="main" onClick={() => askOn(d.no)("Answer the question", [{ k: "t", n: "Additional Notes", t: "area" }], {}, (v) => run<string>("desk", "Answer", (x) => answerAsk(x, d.no, v.t ?? ""), { key: d.no, ok: text }), { ok: "Send answer", note: d.ask?.q })}>Answer</Btn>;
 const History = ({ d }: { d: Doc }) => <details className="sect"><summary>History, {d.log.length} line{d.log.length === 1 ? "" : "s"}</summary><ul className="log">{d.log.map((x, i) => <li key={i}>{x}</li>)}</ul></details>;
 /** shown under the list of every transaction program */
 export const DocInfo = ({ d }: { d: Doc }) => <><NextStep d={d} /><Timeline d={d} /><Trail d={d} /><History d={d} /></>;
 
 // ---- the buttons of a person who signs
 export const wantQty = (d: Doc) => ["pr", "req"].includes(TX[d.pid]?.kind ?? "");
-export const askQty = (d: Doc, pid = signPid(d)) => ask("Approved Qty", [{ k: "c", n: "Product", t: "opts", o: d.lines.map((l) => [l.code, `${l.name}, ${l.qty} requested`] as [string, string]) }, { k: "q", n: "Approved Qty", t: "num" }], { c: d.lines[0]?.code, q: d.lines[0]?.qty }, (v) => run(pid, "Approved Qty", (x) => approvedQty(x, d.no, v.c, Number(v.q)), { key: d.no, ok: "The quantity is changed. Now approve it" }), { ok: "Save", note: "You can give less than the request, never more." });
-export const askRefuse = (d: Doc, pid = signPid(d)) => { const std = !!TX[d.pid]?.approve, n = std ? "Reject" : "Return"; ask(`${n} ${d.no}`, [{ k: "why", n: "Reason", t: "area" }], {}, (v) => run<string>(pid, n, (x) => refuse(x, d.no, v.why ?? ""), { key: d.no, ok: text }), { ok: n, note: std ? "The document gets status REJECTED. The person must make a new one." : "The document goes back to DRAFT. The person corrects it and sends it again." }); };
-const askQuestion = (d: Doc) => ask("Ask a question", [{ k: "q", n: "Question", t: "area" }], {}, (v) => run<string>("desk", "Ask", (x) => askMaker(x, d.no, v.q ?? ""), { key: d.no, ok: text }), { ok: "Send question", note: "The request waits until the person answers." });
+export const askQty = (d: Doc, pid = signPid(d)) => askOn(d.no)("Approved Qty", [{ k: "c", n: "Product", t: "opts", o: d.lines.map((l) => [l.code, `${l.name}, ${l.qty} requested`] as [string, string]) }, { k: "q", n: "Approved Qty", t: "num" }], { c: d.lines[0]?.code, q: d.lines[0]?.qty }, (v) => run(pid, "Approved Qty", (x) => approvedQty(x, d.no, v.c, Number(v.q)), { key: d.no, ok: "The quantity is changed. Now approve it" }), { ok: "Save", note: "You can give less than the request, never more." });
+export const askRefuse = (d: Doc, pid = signPid(d)) => { const std = !!TX[d.pid]?.approve, n = std ? "Reject" : "Return"; askOn(d.no)(`${n} ${d.no}`, [{ k: "why", n: "Reason", t: "area" }], {}, (v) => run<string>(pid, n, (x) => refuse(x, d.no, v.why ?? ""), { key: d.no, ok: text }), { ok: n, note: std ? "The document gets status REJECTED. The person must make a new one." : "The document goes back to DRAFT. The person corrects it and sends it again." }); };
+const askQuestion = (d: Doc) => askOn(d.no)("Ask a question", [{ k: "q", n: "Question", t: "area" }], {}, (v) => run<string>("desk", "Ask", (x) => askMaker(x, d.no, v.q ?? ""), { key: d.no, ok: text }), { ok: "Send question", note: "The request waits until the person answers." });
 function Decide({ d }: { d: Doc }) {
   const db = useDb(), m = mySign(db, d), pid = signPid(d); if (!WAIT.includes(d.status)) return null; if (m.why) return d.by === db.user ? null : <p className="mute">{m.why}</p>; if (d.ask) return <p className="next"><span className="what"><Clock {...I} /><span><b>You asked:</b> {d.ask.q} {first(db, d.by)} will answer soon.</span></span></p>;
   return <Bar><Btn kind="main" onClick={() => run<string>(pid, "Approve", (x) => approveDoc(x, d.no, true), { key: d.no, ok: text })}>Approve</Btn>{wantQty(d) && <Btn onClick={() => askQty(d)}>Approved Qty</Btn>}<Btn onClick={() => askQuestion(d)}><MessageCircleQuestion {...I} size={16} />Ask</Btn><Btn kind="bad" onClick={() => askRefuse(d)}>{TX[d.pid]?.approve ? "Reject" : "Return"}</Btn></Bar>;
@@ -91,7 +91,7 @@ function RuleBook() {
 // ---- GSM01000: approval mode, numbering, positions with a limit, and replacements
 export function ApprovalSetup({ pid }: { pid: string }) {
   const db = useDb(), [t, setT] = useState("tx"), [sel, setSel] = useState("400010"), [pane, setPane] = useState<"apv" | "num">("apv"), [dept, setDept] = useState(""), [r, setR] = useState(""), [s, setS] = useState("");
-  const row = typeRow(db, sel), noApv = row?.using_approval === "No", showPane = noApv ? "num" : pane;
+  const ask = askOn(`${sel}|${dept}`), row = typeRow(db, sel), noApv = row?.using_approval === "No", showPane = noApv ? "num" : pane;
   const allR = (db.rec.APVRULE as unknown as Rule[] | undefined) ?? RULES, hasOwn = !dept || allR.some((x) => x.type === sel && x.dept === dept);
   const R = rulesOf(db, sel, dept || undefined), cur = R.find((x) => x.id === r), pos = tab(db, "GSM05010").map((x) => [String(x.code), String(x.description)] as [string, string]), subs = db.rec.APVSUB ?? [];
   const pid0 = Object.entries(TYPE).find(([, v]) => v === sel)?.[0], pre = pid0 ? TX[pid0]?.pre : "", lastSeq = pre ? (db.seq[pre] ?? 0) : 0;
@@ -115,8 +115,8 @@ export function ApprovalSetup({ pid }: { pid: string }) {
         <div className="fields"><div className="field"><label htmlFor="apv-dept">Department</label><select id="apv-dept" value={dept} onChange={(e) => { setDept(e.target.value); setR(""); }}><option value="">All departments</option>{db.depts.map((x) => <option key={x.code} value={x.code}>{x.code} {x.name}</option>)}</select></div></div>
         {dept && !hasOwn && <p className="mute">Using All departments rules. Add Approval or use Copy To to set rules for this department.</p>}
         <Bar><Btn onClick={() => ask("Add Approval", f, { seq: (R.at(-1)?.seq ?? 0) + 1, limit: 0 }, (v) => save(v), { ok: "Save", note: "A document below the limit stops at this position. Limit 0 is no limit, so later positions do not sign in Hierarchy mode." })}>Add Approval</Btn>
-          <Btn disabled={!cur} onClick={() => ask("Edit Approval", f, { ...cur }, (v) => save(v, r), { ok: "Save" })}>Edit Approval</Btn>
-          <Btn disabled={!cur?.repl || !copyToOpts.length} onClick={() => ask("Copy To", [{ k: "dept", n: "Department", t: "opts", o: copyToOpts }], { dept: copyToOpts[0]?.[0] ?? "" }, (v) => run(pid, "Copy To", (d) => { need(v.dept, 'Field "Department" is required'); const A = ownRules(d); need(!A.some((y) => y.type === sel && y.dept === v.dept), "This department already has its own rules"); for (const b of R) A.push({ ...b, id: `${sel}-${v.dept}-${b.seq}-${Date.now()}`, dept: String(v.dept) }); return by(d.depts, "code", v.dept)?.name ?? String(v.dept); }, { key: sel, ok: (name) => `The approval is copied to ${name}` }), { ok: "Copy", note: `This copies all ${R.length} positions to the department.` })}>Copy To</Btn>
+          <Btn disabled={!cur} onClick={() => askOn(r)("Edit Approval", f, { ...cur }, (v) => save(v, r), { ok: "Save" })}>Edit Approval</Btn>
+          <Btn disabled={!cur?.repl || !copyToOpts.length} onClick={() => askOn(r)("Copy To", [{ k: "dept", n: "Department", t: "opts", o: copyToOpts }], { dept: copyToOpts[0]?.[0] ?? "" }, (v) => run(pid, "Copy To", (d) => { need(v.dept, 'Field "Department" is required'); const A = ownRules(d); need(!A.some((y) => y.type === sel && y.dept === v.dept), "This department already has its own rules"); for (const b of R) A.push({ ...b, id: `${sel}-${v.dept}-${b.seq}-${Date.now()}`, dept: String(v.dept) }); return by(d.depts, "code", v.dept)?.name ?? String(v.dept); }, { key: sel, ok: (name) => `The approval is copied to ${name}` }), { ok: "Copy", note: `This copies all ${R.length} positions to the department.` })}>Copy To</Btn>
           <Btn kind="bad" disabled={!cur} onClick={() => run(pid, "Delete Approval", (d) => { const A = ensureDept(d), i = A.findIndex((x) => x.id === r || (x.type === sel && (x.dept ?? "") === dept && x.position === cur?.position)); if (i >= 0) A.splice(i, 1); }, { key: sel })}>Delete Approval</Btn></Bar>
         <Grid cols={cols("seq:Seq:n|p:Position|limit:Limit in Local Curr:m|repl:Replacement")} rows={R.map((x) => ({ ...x, p: posName(db, x.position) }))} sel={r} onSel={setR} empty="No position. Nobody has to sign this transaction" />
         <PracticeNote k="approval" />{sel.startsWith("9") && <PracticeNote k="nine" />}</div>}</>
