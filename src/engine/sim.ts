@@ -8,7 +8,7 @@ import { FIRST, LAST } from "./names";
 /** one definite reservation with random practice data */
 export function addGuest(db: DB, arr: string, n: number, r: () => number = Math.random) {
   const at = <T,>(L: T[]) => L[Math.floor(r() * L.length)]!, [title, first] = at(FIRST), type = at(db.rooms).type, seg = at(["FIT", "FIT", "CORP", "OTA"]); db.seq.rsv = (db.seq.rsv ?? 0) + 1;
-  db.rsv.push({ ...structuredClone(db.rsv[0]!), id: `${db.seq.rsv}-1`, no: String(db.seq.rsv), seq: 1, status: "Definite", title, last: at(LAST), first, guest: "", company: "", ta: "", arr, dep: addDays(arr, n), type, rate: "RACKBF", rateType: "Rack", amt: Math.round((by(db.roomTypes, "code", type)!.price * 1.15) / 1000) * 1000, room: "", gtd: "None", pay: "Cash", ciAt: undefined, coAt: undefined, chargedTo: undefined, keys: 0, notes: [], traces: [], msgs: [], addCharges: [], log: ["Made by IT lab"], seg, vip: "", remark: "" } as Rsv);
+  db.rsv.push({ ...structuredClone(db.rsv[0]!), id: `${db.seq.rsv}-1`, no: String(db.seq.rsv), seq: 1, status: "Definite", title, last: at(LAST), first, guest: "", company: "", ta: "", loy: undefined, arr, dep: addDays(arr, n), type, rate: "RACKBF", rateType: "Rack", amt: Math.round((by(db.roomTypes, "code", type)!.price * 1.15) / 1000) * 1000, room: "", gtd: "None", pay: "Cash", ciAt: undefined, coAt: undefined, chargedTo: undefined, keys: 0, notes: [], traces: [], msgs: [], addCharges: [], log: ["Made by IT lab"], seg, vip: "", remark: "" } as Rsv);
 }
 /** a rule can stop one step, for example no clean room. The day continues */
 const go = (f: () => unknown) => { try { f(); } catch (e) { if (!(e instanceof Err)) throw e; } };

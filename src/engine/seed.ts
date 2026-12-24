@@ -67,7 +67,7 @@ function start(): DB {
   return {
     v: 1, hotel: HOTEL.name, layout: HOTEL.id, sysDate: D0, auditDate: null, backup: null, roomCharge: null, lastAudit: d(-1),
     periods: Object.fromEntries(["GL", "AP", "AR", "CB", "IC", "PJ", "FA"].map((m) => [m, { cur: "2026-12", soft: null }])),
-    user: "ADMIN", seq: { ...seq, dep: 1, grp: 1, nMEMB: 2, nGFPLAY: 2 },
+    user: "ADMIN", seq: { ...seq, dep: 1, grp: 1, nGFPLAY: 2 },
     users: [U("ADMIN", "Practice Admin", "IT", "ALL", true), U("FO01", "Dina Front Desk", "Guest Service Agent", "FO", true), U("FB01", "Bayu Cashier", "F&B Cashier", "FB", true), U("HK01", "Sari Housekeeping", "Floor Supervisor", "HK"), U("NAUDIT", "Yoga Night Audit", "Night Auditor", "NA", true), U("ACC01", "Mega Accounting", "Accounting Staff", "ACC"), U("PUR01", "Andi Purchasing", "Purchasing", "PUR"), { ...U("FO02", "Raka Front Desk", "Guest Service Agent", "FO", true), locked: true, tries: 5 }],
     groups: [{ id: "ALL", name: "Full access", mods: ["*"], deny: [] }, { id: "FO", name: "Front Office", mods: ["HT", "HS", "CS", "HK", "SM"], deny: [] }, { id: "FB", name: "Food and Beverage", mods: ["PS", "CS"], deny: [] }, { id: "HK", name: "Housekeeping", mods: ["HK"], deny: [] }, { id: "NA", name: "Night Audit", mods: ["NA", "HT", "HS", "CS", "PS", "HK", "IA"], deny: [] }, { id: "ACC", name: "Accounting", mods: ["AP", "AR", "CB", "GL", "FA", "IA", "GS", "CS", "DF"], deny: [] }, { id: "PUR", name: "Purchasing and Store", mods: ["PJ", "IC", "RC"], deny: [] }],
     security: { minLen: 6, maxTries: 5, expDays: 90, policy: "By User" }, logins: [{ at: d(-1) + "T22:10:00Z", user: "FO02", ok: false, note: "Wrong password, user locked" }],
@@ -95,7 +95,6 @@ function start(): DB {
     sj: [], ia: [], assets, budget: { "400-0001": 620000000, "400-0002": 210000000, "400-0003": 60000000, "400-0004": 12000000, "400-0005": 90000000, "500-0001": 75000000, "500-0002": 18000000, "600-0001": 240000000, "600-0003": 15000000, "600-0004": 85000000 },
     events: [{ no: "BQ00001", name: "Sales Meeting", customer: "CMP002", venue: HOTEL.venues[0]![0], date: d(0), from: "09:00", to: "16:00", pax: 25, layout: "U-Shape", status: "Definite", amt: 6250000 }],
     lostFound: [], rec: {
-      MEMB: [{ id: "MB0001", name: "Kevin Tan", type: "Individual", cls: "IGLD", ar: "C-0002", status: "Active", join: "2026-02-01", expire: "2027-02-01", dues: 750000, nextInv: "2026-12-05", phone: "0800-000-102", club: "MC01" }, { id: "MB0002", name: "Clara Wijaya", type: "Individual", cls: "ISLV", ar: "C-0002", status: "Active", join: "2025-12-20", expire: "2026-12-20", dues: 500000, nextInv: "2026-12-05", phone: "0800-000-103", club: "MC01" }, { id: "MC0001", name: "PT Contoh Logistik", type: "Corporate", cls: "CGLD", ar: "C-0001", status: "Active", join: "2026-06-01", expire: "2027-06-01", dues: 15000000, nextInv: "2027-06-01", phone: "0800-111-900", club: "MC01" }],
       GFPLAY: [{ id: "GF0001", kind: "GF", name: "Tan, Kevin", member: "MB0001", rate: "MB18", holes: 18, price: 300000, course: "North", time: "06:30", date: d(0), status: "Definite" }, { id: "GF0002", kind: "GF", name: "Lee, Daniel", member: "", rate: "WD18", holes: 18, price: 900000, course: "North", time: "06:30", date: d(0), status: "Definite" }],
     }, log: [], locks: [], stuck: [], missions: {},
     devices: [

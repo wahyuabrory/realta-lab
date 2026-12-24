@@ -1,5 +1,6 @@
 // Tools to put a clean, realistic fault into the practice hotel. The cases use them.
 import { docAct, saveDoc, TX } from "./acct";
+import { canSign, holders, sign, turn } from "./approve";
 import { addDays, by, money, need, nett, now, sum, type DB, type Doc, type DocLine, type JLine } from "./db";
 import * as fo from "./fo";
 import { as, make, signUp } from "./office";
@@ -12,7 +13,8 @@ export const far = () => "2099-01-01T00:00:00.000Z", doc = (db: DB, c: Ctx, k: s
 export const acc = (db: DB, code: string, amt: number, side?: "D" | "C"): DocLine => ({ code, name: by(db.coa, "code", code)!.name, qty: 1, price: amt, amt, side });
 /** the coworker does not answer by himself in this case */
 export const hold = (d: Doc, u: string) => { d.wait = { u, at: far() }; return d; };
-export const all = (db: DB, d: Doc) => signUp(db, d), end = (db: DB, d: Doc) => { all(db, d); as(db, d.by, () => docAct(db, d.no, "Commit")); return d; };
+/** old papers of a case were signed before today, so a manager who is away today does not stop them */
+export const all = (db: DB, d: Doc) => { for (signUp(db, d); d.status === "OPEN" || d.status === "SUBMITTED"; ) { const u = turn(db, d).flatMap((p) => holders(db, p, d.dept)).find((x) => canSign(db, d, x)); if (!u) break; as(db, u, () => sign(db, d)); } return d; }, end = (db: DB, d: Doc) => { all(db, d); as(db, d.by, () => docAct(db, d.no, "Commit")); return d; };
 export const st = (d: Doc | undefined, ok: string[], t: string) => (d && ok.includes(d.status) ? [] : [`${t}${d ? `. ${d.no} is ${d.status}` : ""}`]), if1 = (bad: unknown, t: string) => (bad ? [t] : []);
 export const freeR = (db: DB, n: number) => { const L = db.rooms.filter((r) => !r.hkf && !fo.maintOn(db, r.no, db.sysDate) && !db.rsv.some((x) => x.room === r.no && ["In House", "Definite", "Tentative"].includes(x.status))); need(L.length >= n, "The hotel is full. Run one day in the IT lab and start the case again"); return L.length >= n + 6 ? L.slice(-n - 6, -6) : L.slice(-n); };
 export const net = (db: DB, code: string) => sum(db.docs.filter((d) => d.mod === "GL" && d.status === "COMMITTED"), (d) => sum(d.lines.filter((l) => l.code === code), (l) => (l.side === "D" ? l.amt : -l.amt)));

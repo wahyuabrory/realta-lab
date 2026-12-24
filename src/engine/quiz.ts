@@ -1,6 +1,6 @@
 // Questions for the learning game. Hand-written rules of the practice hotel, and questions made from the program list of the guide.
 import index from "../gen/index.json";
-export type Area = "FO" | "HK" | "FB" | "BQ" | "NA" | "PUR" | "ACC" | "IT";
+export type Area = "FO" | "HK" | "FB" | "BQ" | "NA" | "PUR" | "ACC" | "IT" | "CLUB";
 export interface Quiz { id: string; area: Area; q: string; o: string[]; a: number; why: string; pid: string }
 export const AREA_OF: Record<string, Area> = { HT: "FO", HS: "FO", CS: "FO", HK: "HK", PS: "FB", RC: "FB", BQ: "BQ", SM: "BQ", NA: "NA", IA: "NA", PJ: "PUR", IC: "PUR", AP: "ACC", AR: "ACC", CB: "ACC", GL: "ACC", FA: "ACC", DF: "ACC", SA: "IT", GS: "IT" };
 /** the same text always gives the same numbers, so every device shows the same day */
@@ -72,6 +72,19 @@ IT|You renamed a Windows printer. What else must change?|The Printer Id in PSM01
 IT|A new user can log in, but has no menu. What is missing?|Assign to Company in SAM01200|A new printer|A cashier shift|A room key|The menu comes from the group that you choose there.|SAM01200
 IT|The key encoder in the lobby works, but cloud Realta gets no answer. What do you check?|UltraRemote on the lobby computer|The food recipe|The GL period|The room attendant|UltraRemote connects the cloud system with local devices. This comes from hotel IT practice, not from the guide.|HTT01102
 IT|What do you need before you change a production setup?|Permission, a backup and a way back|Only a fast connection|A new password for every guest|Nothing|Practise here first. Production changes can stop the hotel.|SAM01100
+CLUB|A guest booked through an online agent and is a member of the loyalty programme. How many points does the stay earn?|None|The same as a direct booking|Half|Only status points|The programme pays points only for bookings that come directly to the hotel or the chain. The nights do not count either.|HTT01102
+CLUB|What is the difference between reward points and status points?|Reward points pay a stay, status points decide the level|Both pay a stay|Status points pay a stay, reward points decide the level|There is no difference|Reward points are like money. Status points only count for Silver, Gold and higher, and start from zero each year.|HTT01102
+CLUB|A member pays a part of the folio with loyalty points. Who pays the hotel for this part?|The loyalty programme, later|Nobody, it is a discount|The guest at the next stay|The front office cashier|The amount is a receivable. Accounting collects it like a company invoice.|ART00100
+CLUB|Which amount of a folio does not earn loyalty points?|Tax and service charge|Room charge|Minibar|Dinner in the hotel restaurant|Points come from the eligible amount before tax and service. Taxi and transfer do not count either.|HTT01102
+CLUB|A club member paid all open invoices, but the card is still blocked. What do you do?|Activate the member in MBT02300|Register the member again|Renew the membership|Change the class|The payment does not change the status. The club activates the member.|MBT02300
+CLUB|A company changes the person who uses its club membership. Which program do you use?|MBT01400 Change Of Nominee|MBT02400 Membership Termination|MBT01800 Change Membership Validity|MBT01100 Leave Of Absence|The right belongs to the company. Only the name of the person changes, and the history stays.|MBT01400
+CLUB|What does a golf player need before the round can start in this lab?|A caddy and a check in|A room number|A purchase order|A night audit|The check in posts the green fee. The caddy must be assigned before Start.|GFT00700
+CLUB|One golf player pays for two. What is the cleanest way?|Transfer the folio of the friend, then one payment|Two payments on one card|A rebate for the friend|Cancel the check in of the friend|Folio Transfer keeps the charge of each player and gives one bill.|GFT00900
+ACC|A supplier credit note is closed, but the invoice is still open for the full amount. What is missing?|The allocation in APT01100|A second credit note|A purchase order|The approval of the invoice|A credit note reduces an invoice only after the allocation.|APT01100
+ACC|A check of a customer bounces. What happens with the invoice?|It stays open|It is closed|It is void|It becomes a credit note|The check closes the invoice only at Clear. After Bounce, the company still owes the money.|CBT02900
+NA|You closed the day, and one bill is missing. When can you still go back?|Before the room charge is posted|After the night audit|Always|Only at the end of the month|Cancel Close Day works only while the new date has no transactions and no room charge.|NAB00200
+FO|A guest does not come and does not call. What do you do with a guaranteed reservation?|Set No Show, then post the charge|Cancel it without a charge|Check in and check out|Delete it|No Show and Cancel are different reports. The charge comes from the contract.|HTT21000
+FB|A guest checked out yesterday, and the bar bill was wrong. Where does the rebate go?|To a non resident folio|To the closed folio of the guest|To the petty cash|To a new reservation|The folio of the stay is closed. PST00400 posts the rebate to a non resident folio, and the refund goes from there.|PST00400
 `;
 const HAND: Quiz[] = RAW.trim().split("\n").map((l, i) => { const [area, q, ...r] = l.split("|"), o = r.slice(0, 4), k = mix(rng(`q${i}`), [0, 1, 2, 3]); return { id: `c${i}`, area: area as Area, q: q!, o: k.map((x) => o[x]!), a: k.indexOf(0), why: r[4]!, pid: r[5]! }; });
 const PRE = /^this program is used (to|for)\s+/i;

@@ -130,3 +130,39 @@ These steps change live data in the hotel. Do them in production only with permi
 5. `GSM01000` Transaction Master: choose who approves each transaction, and its number format.
 
 If nobody can approve a document, check steps 3 to 5. (inference)
+
+## 14. Corrections
+
+Choose the way by one question: is it still open, or is it already in the books?
+
+1. A document is a draft or waits for approval: Undo Submit or Draft, then Edit.
+2. A document is committed, but the journal is not in GL: Undo Commit, then correct it.
+3. The journal is in GL: never change it. Make a new journal with the opposite amount.
+4. Guest folio, today: Correction. Guest folio, an older date: Rebate, and the outlet charge has its own POS Rebate. (inference)
+5. The guest is checked out and an outlet bill was wrong: make a non resident folio in `HST00420`, then `PST00400` Outlet Rebate For Adjustment, then Refund.
+6. The paid bill has a wrong payment type: `PST00600`. Wrong department or officer: `PST00500`. Wrong number of persons: `PST00700`.
+7. A supplier invoice is too high: `APT00400` Supplier Credit Note, then `APT01100` allocates it to the invoice. Too low: `APT00500` Supplier Debit Note.
+
+## 15. No show, cancel and deposit
+
+1. `HTT01102` No Show for a guest who did not come, or Cancel Rsv for a guest who called.
+2. `HTT21000` Cancel & No Show Charge: post the charge of the contract. An event uses `BQT11100`.
+3. `CST00810` Close Advance Deposit: return the money, or keep it as income.
+
+## 16. Club membership
+
+1. `MBT00300` Individual, `MBT00100` Corporate, `MBT00200` Nominee, `MBT00400` Supplementary: register the member.
+2. `MBT04000` makes the invoices of the period. Accounting receives the money in `CBT01300`.
+3. `MBT02600` Renewal Suggestion makes the renewal invoice, and `MBT02700` shows if it is paid.
+4. The member does not pay: `MBT02200` Suspension Suggestion. After the payment: `MBT02300` Activation.
+5. Changes: leave `MBT01100`, lease `MBT01200`, transfer `MBT01300`, nominee `MBT01400`, class `MBT01500`, expired date `MBT01800`.
+6. The end: `MBT02400` Termination.
+
+## 17. Golf and driving range
+
+1. `GFT00100` Golf Reservation, then `GFT03000` Caddy Booking.
+2. Arrival: `GFT00200` Bag Drop, `GFT00350` Check In, `GFT00500` Locker, `GFT07000` Cart.
+3. Play: `GFT00700` Start and Finish. Food goes to the golf folio with `GFT04000`.
+4. End: `GFT00650` Caddy Rating, `GFT00950` Folio Settlement, `GFT01000` Player Check Out.
+5. Somebody pays for another player: `GFT00900` Folio Transfer.
+6. Driving range: `DRT02100` Bay Status, `DRT01100` Schedule for check in, payment and check out. A broken bay: `DRT00100`.

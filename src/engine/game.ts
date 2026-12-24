@@ -11,7 +11,7 @@ import { FLOWS, fullShift } from "./roles";
 import { see, tab } from "./tables";
 
 type V = Record<string, string | number>;
-export const AREAS: Record<Area, string> = { FO: "Front office", HK: "Housekeeping", FB: "Food and beverage", BQ: "Banquet and sales", NA: "Night and income audit", PUR: "Purchasing and stock", ACC: "Accounting", IT: "IT and system" };
+export const AREAS: Record<Area, string> = { FO: "Front office", HK: "Housekeeping", FB: "Food and beverage", BQ: "Banquet and sales", NA: "Night and income audit", PUR: "Purchasing and stock", ACC: "Accounting", IT: "IT and system", CLUB: "Golf, club and loyalty" };
 export const today = () => new Date().toLocaleDateString("en-CA");
 const monday = (d: string) => addDays(d, -((new Date(d + "T00:00:00Z").getUTCDay() + 6) % 7));
 export const XP = { easy: 25, mid: 35, hard: 50, quiz: 10, first: 5, shift: 50, mission: 80, week: 80, ach: 40, mile: 100, ticket: 25, clean: 20, role: 40, judge: 15, flow: [0, 100, 150, 200, 300] };
@@ -105,8 +105,9 @@ const KEYS: Record<Area, string> = {
   FO: "HTT01110 Add New|HTT01102 Assign Room|HTT01102 Check In|HTT01102 Print Key|HTT01102 Check Out|CST00100 Open Cashier|CST00100 Close Cashier|CST00800 Add New|HTT01102 Move Room|HTT11101 Add New", HK: "HKT00100 Clean|HKT00100 Inspected|HKT00200 Add New|HKT00200 Release|HKT00400 Add New|HKT00500 Add New|HKT00300 Add New|HKT00600 Save Assignment",
   FB: "PST00200 New Table|PST00200 Add Item|PST00200 Print Kitchen|PST01100 Serve|PST00200 Print Bill|PST00200 Settle|PST00200 Move Split|PSM00800 Edit", BQ: "BQT01200 Add New|BQT01200 Print Event Order|BQT01200 Event Charge|BQT12100 Payment|SMT00100 Add New|SMM00110 Add New", NA: "NAB00100 Close Day|NAB01100 Backup|HTB00100 Room Charge Update|NAB00300 Night Audit|IAB00100 Transfer|NAR00100 Print",
   PUR: "PJT00110 Undraft|PJT00190 Approve|PJT01210 Undraft|PJT01290 Approve|PJT02100 Commit|PJT02200 Commit|ICT02100 Commit|ICT04100 Process Stock Take", ACC: "GLT00100 Commit|CBT00200 Commit|CBT01400 Commit|CBT01300 Commit|CBT02900 Clear|GLB01100 Process|FAB00100 Depreciation|GLR01200 Print", IT: "SAM01200 Add New|SAM01200 Assign to Company|SAM01200 Reset Password|SAM01100 Program|SAM01100 Button Access|SAM01300 End Task|SAM01500 End Task|SAM01400 Edit|PSM01000 Edit|lab Repair",
+  CLUB: "GFT00100 Add New|GFT00350 Check In|GFT00700 Start|GFT01000 Check Out|MBT00300 Add New|MBT04000 Generate Invoice|MBT02600 Generate Renewal Invoice|loyalty Enroll|loyalty Credit Points|loyalty Pay With Points",
 };
-export const ROLE_AREA: Record<string, Area> = { Guest: "FO", Accounting: "ACC", Engineering: "HK", Purchasing: "PUR", "Night audit": "NA", Sales: "BQ", "Cost control": "PUR", IT: "IT", "Front Office": "FO", Housekeeping: "HK", "F&B Cashier": "FB", Banquet: "BQ", "Night Audit": "NA", "Income Audit": "NA", "Purchasing and AP": "PUR", Store: "PUR", "Accounts Receivable": "ACC", "Cash and Bank": "ACC", "General Ledger": "ACC" };
+export const ROLE_AREA: Record<string, Area> = { Guest: "FO", Accounting: "ACC", Engineering: "HK", Purchasing: "PUR", "Night audit": "NA", Sales: "BQ", "Cost control": "PUR", IT: "IT", "Front Office": "FO", Housekeeping: "HK", "F&B Cashier": "FB", Banquet: "BQ", "Night Audit": "NA", "Income Audit": "NA", "Purchasing and AP": "PUR", Store: "PUR", "Accounts Receivable": "ACC", "Cash and Bank": "ACC", "General Ledger": "ACC", "Golf and Membership": "CLUB" };
 export interface Skill { area: Area; name: string; score: number; word: string; keys: [string, boolean][]; missions: [number, number]; right: number }
 const WORDS: [number, string][] = [[0, "Not started"], [1, "Started"], [25, "Learning"], [50, "Can do it"], [75, "Understands"], [100, "Can teach it"]];
 /** 40 points for the main buttons, 30 for missions, 30 for eight correct answers */
@@ -121,7 +122,7 @@ export function planDay(db: DB, date: string): GameDay {
   const push = (L: string[], n: number) => { for (const id of mix(r, L)) if (n > 0 && Q.length < 5 && !Q.includes(id)) { Q.push(id); n--; } }; push(wk, 2); push(hand, 3 - Math.max(0, Q.length - 2)); push(unseen(MADE_IDS).slice(0, 120), 5);
   return { date, from: db.seq.log ?? 0, at: new Date().toISOString(), base: baseOf(db), tasks: [a, b, c].filter((t) => !!t).map((t) => ({ id: t!.id, p: t!.make?.(r, db) ?? {} })), quiz: Q.map((id) => ({ id })) };
 }
-const planWeek = (db: DB, date: string) => { const g = gameOf(db), key = monday(date), r = rng(key), open = MISSIONS.filter((m) => !g.done[m.id] && ROLE_AREA[m.role]); return { key, id: one(r, open.length ? open : MISSIONS).id }; };
+const planWeek = (db: DB, date: string) => { const g = gameOf(db), key = monday(date), r = rng(key), open = MISSIONS.filter((m) => !g.done[m.id] && ROLE_AREA[m.role] !== "CLUB"); return { key, id: one(r, open.length ? open : MISSIONS).id }; };
 /** what the player sees now. It is saved with the first action of the day */
 const cache = new WeakMap<DB, { d: string; day: GameDay }>();
 export const dayOf = (db: DB, date = today()): GameDay => { if (db.game?.day?.date === date) return db.game.day; const c = cache.get(db); if (c?.d === date) return c.day; const day = planDay(db, date); cache.set(db, { d: date, day }); return day; };

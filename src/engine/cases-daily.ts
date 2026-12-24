@@ -10,17 +10,17 @@ import { own, pick, tab } from "./tables";
 
 type Ev = DB["events"][number];
 const S = String, N = Number, rsv = (db: DB, c: Ctx, k: string) => by(db.rsv, "id", S(c[k]))!, bill = (db: DB, c: Ctx, k: string) => by(db.bills, "no", S(c[k]))!, live = (r: Rsv) => ["Definite", "In House"].includes(r.status) && !!r.room;
-const guest = (db: DB, inh: boolean) => { const x = freeR(db, 1)[0]!; dirtyFix(db, x.no); return stay(db, x.no, inh); };
-const dish = (db: DB, n: number, cat = "Food") => { const L = db.menu.filter((m) => m.outlet === "REST" && m.cat === cat && !m.soldOut), M = L.length ? L : db.menu.filter((m) => m.cat === cat && !m.soldOut); return M[n % M.length]!; };
+export const guest = (db: DB, inh: boolean) => { const x = freeR(db, 1)[0]!; dirtyFix(db, x.no); return stay(db, x.no, inh); };
+export const dish = (db: DB, n: number, cat = "Food") => { const L = db.menu.filter((m) => m.outlet === "REST" && m.cat === cat && !m.soldOut), M = L.length ? L : db.menu.filter((m) => m.cat === cat && !m.soldOut); return M[n % M.length]!; };
 /** an open table of the restaurant */
-function table(db: DB, items: [string, number, number?][], o: Partial<Bill> = {}): Bill {
+export function table(db: DB, items: [string, number, number?][], o: Partial<Bill> = {}): Bill {
   let t = 1; while (db.bills.some((b) => b.outlet === "REST" && b.table === S(t) && ["Open", "Billed"].includes(b.status))) t++;
   const b: Bill = { no: next(db, "bill", "OR"), outlet: "REST", table: S(t), pax: 2, date: db.sysDate, at: now(), room: "", zone: "Dinner", items: items.map(([code, qty, sent = 0]) => { const m = by(db.menu, "code", code)!; return { code, name: m.name, cat: m.cat, qty, price: m.price, disc: 0, sent, req: "", split: "A", seat: 1 }; }), status: "Open", settle: [], by: "FB01", waiter: "", changes: [], food: 2, bev: 2, ...o };
   if (b.status !== "Open") b.billNo ??= next(db, "billno", "BL"); db.bills.push(b); return b;
 }
-const has = (b: Bill, code: string) => sum(b.items.filter((i) => i.code === code), (i) => i.qty), paid = (db: DB, f: string) => -sum(db.folio.filter((l) => l.folio === f && !l.void && l.pay && l.code !== "DEPOSIT"), (l) => l.amt);
-const till = (db: DB, u: string) => { if (!db.shifts.some((s) => s.user === u && s.date === db.sysDate && s.status === "Open")) db.shifts.push({ user: u, date: db.sysDate, shift: Math.max(0, ...db.shifts.filter((s) => s.user === u && s.date === db.sysDate).map((s) => s.shift)) + 1, beg: 0, status: "Open", openAt: now() }); return db.shifts.find((s) => s.user === u && s.date === db.sysDate && s.status === "Open")!; };
-const comp = (db: DB, n: number) => db.companies[n % db.companies.length]?.code ?? "";
+export const has = (b: Bill, code: string) => sum(b.items.filter((i) => i.code === code), (i) => i.qty), paid = (db: DB, f: string) => -sum(db.folio.filter((l) => l.folio === f && !l.void && l.pay && l.code !== "DEPOSIT"), (l) => l.amt);
+export const till = (db: DB, u: string) => { if (!db.shifts.some((s) => s.user === u && s.date === db.sysDate && s.status === "Open")) db.shifts.push({ user: u, date: db.sysDate, shift: Math.max(0, ...db.shifts.filter((s) => s.user === u && s.date === db.sysDate).map((s) => s.shift)) + 1, beg: 0, status: "Open", openAt: now() }); return db.shifts.find((s) => s.user === u && s.date === db.sysDate && s.status === "Open")!; };
+export const comp = (db: DB, n: number) => db.companies[n % db.companies.length]?.code ?? "";
 const fresh = (db: DB, c: Ctx, f: (d: Doc) => boolean) => since(db, c).filter((d) => !["DELETED", "VOID", "REJECTED", "CANCEL"].includes(d.status) && f(d));
 /** a device stops with a fault that the IT lab can repair */
 const fail = (db: DB, id: string, kind: string) => { const d = by(db.devices, "id", id); if (!d) return; const f = (FAULTS[id] ?? FAULTS[kind] ?? FAULTS.Printer)![0]!; Object.assign(d, { ok: false, fault: f[0], fix: f[1] }); };

@@ -15,6 +15,7 @@ export interface Rsv {
   ciAt?: string; coAt?: string; keys: number; chargedTo?: string; log: string[]; cancelReason?: string; feeCharged?: boolean;
   /** share: the main guest and the sharers use one room; pct is the part of the room charge */
   shareOf?: string; pct?: number; dayUse?: boolean; dayDone?: boolean; daily?: Record<string, number>; depReq?: { amt: number; due: string }; req?: string[]; att?: string[]; limit?: number; cashOnly?: boolean; arch?: boolean;
+  /** member number of the loyalty programme (outside Realta) */ loy?: string;
 }
 export interface FolioLine { id: number; folio: string; split: string; date: string; at: string; code: string; desc: string; base: number; sc: number; tax: number; amt: number; pay?: string; ref: string; by: string; src?: string; void?: string; ar?: string; rev?: Record<string, number> }
 export interface EvLine { code: string; name: string; qty: number; price: number }

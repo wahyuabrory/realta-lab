@@ -1,0 +1,52 @@
+// Loyalty: how a hotel chain programme works, with the public rules of Accor ALL as the example. It is not a Realta screen.
+import type { ReactNode } from "react";
+import { by, fmtDate, money, need, now, type DB } from "../engine/db";
+import * as fo from "../engine/fo";
+import * as ly from "../engine/loyalty";
+import { see } from "../engine/tables";
+import { cols, Facts, Grid, Tabs, type V } from "./kit";
+import { List, type Scr } from "./list";
+import { go, useDb } from "./store";
+
+const PID = "loyalty", TABS: [string, string][] = [["how", "How it works"], ["stays", "Stays"], ["members", "Members"], ["history", "Points history"]];
+const SRC: [string, string][] = [["Accor ALL, terms and conditions", "https://all.accor.com/a/en/loyalty-program/legal/terms-and-conditions.html"], ["Accor ALL, status and benefits", "https://all.accor.com/loyalty-program/cards-status-benefits-details/index.en.shtml"], ["The Points Party, how ALL works", "https://thepointsparty.com/articles/how-all-accor-works-earning-status-transfers"], ["Head for Points, review of ALL", "https://www.headforpoints.com/2026/02/28/review-all-accor-hotel-loyalty-scheme/"]];
+const GIFT = ["Member rate, free internet", "Welcome drink. Late check out when a room is free", "Early check in or late check out. A better room when one is free. A room guaranteed 3 days before", "Early check in and late check out. Lounge. Breakfast in Asia Pacific. A room guaranteed 2 days before", "All of Platinum, and more breakfast days worldwide"];
+const Table = ({ head, rows }: { head: string[]; rows: ReactNode[][] }) => <div className="scroll"><table><thead><tr>{head.map((h) => <th key={h}>{h}</th>)}</tr></thead><tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody></table></div>;
+
+function How() {
+  const rate = ly.eurRate(useDb()), base = 3_600_000, eur = base / rate;
+  return <div className="flows">
+    <p>A loyalty programme gives points for each stay. The guest comes back, and books with the hotel and not with an online agent. This page uses the public rules of Accor ALL, read on 24 December 2026. The names and numbers can change, so check them at your hotel.</p>
+    <section><h2>One stay, step by step</h2><ol><li>The guest joins for free, and gives the member number with the reservation.</li><li>Front office puts the number on the reservation before check out.</li><li>The guest stays, pays the full folio and checks out.</li><li>The hotel sends the eligible amount to the programme. The amount becomes euro, and the euro become points.</li><li>The guest uses points as money at the next stay. The programme pays the hotel for them.</li></ol></section>
+    <section><h2>What a stay earns</h2><p>Room and food cost {money(base)} before service and tax. With a rate of {money(rate)} for one euro, this is {eur.toFixed(0)} euro.</p>
+      <Table head={["Level", "Points for 10 euro", "Points of this stay", "To reach it in one year", "Benefits"]} rows={ly.TIERS.map((t, i) => [<b>{t.n}</b>, t.pts, money((eur / 10) * t.pts), i ? `${t.nights === Infinity ? "" : `${t.nights} nights or `}${money(t.sp)} status points` : "Join", GIFT[i]])} />
+      <p className="mute">These are the points of a standard brand. Ibis and ibis Styles give half, and ibis budget gives one fifth. Every level gets {ly.SP10} status points for 10 euro. A level above Diamond exists, but only by invitation.</p></section>
+    <section><h2>Two kinds of points</h2><p><b>Reward points</b> are money. {money(ly.BLOCK)} points pay {ly.BLOCK_EUR} euro. They end after 365 days without a new stay.</p><p><b>Status points</b> are not money. They only decide the level, together with the nights. They start again from zero on 1 January.</p></section>
+    <section><h2>No points for these</h2><ul><li>A booking through an online agent, a travel agent or a tour operator. The nights do not count either.</li><li>Tax, service charge, tips, taxi and transfer.</li><li>A group room that the organiser pays, a crew room, a staff rate or a free room.</li><li>A folio that is not paid in full.</li><li>A room where the member does not sleep. The member can pay two rooms, but the nights count for one.</li></ul><p>This is the most common complaint at the desk: "I stayed three nights, where are my points?" First look at the source of the booking.</p></section>
+    <section><h2>Not the same as the membership in Realta</h2><Table head={["", "Loyalty programme", "Membership module of Realta"]} rows={[["Who", "A hotel guest", "A member of a golf or sport club"], ["Price", "Free", "Joining fee and dues each period"], ["The hotel gives", "Points and benefits", "The right to use the club"], ["Ends", "Points end without a stay", "On the expired date, then a renewal invoice"], ["Accounting", "The programme pays the hotel for used points", "The member pays an invoice in Accounts Receivable"], ["Where", "The system of the hotel chain. Here: this page", <button type="button" className="link" onClick={() => go("MBI00100")}>MBI00100 and the MBT programs</button>]]} /></section>
+    <section><h2>Rules of this lab</h2><p>The guide of Realta does not explain a loyalty programme, so this page is outside Realta. These parts are practice values: the euro rate when GSM01200 has no EUR, the customer {ly.AR}, no points for the part that is paid with points, and the way a level changes in January.</p></section>
+    <section><h2>Sources</h2><ul>{SRC.map(([n, u]) => <li key={u}><a href={u} target="_blank" rel="noreferrer">{n}</a></li>)}</ul></section></div>;
+}
+
+const memberFacts = (m: ly.Loy): [string, ReactNode, string?][] => { const i = ly.TIERS.findIndex((t) => t.n === ly.level(m).n), t = ly.TIERS[i + 1]; return [["Level", ly.level(m).n], ["Points", money(m.points)], ["Points end", m.points ? fmtDate(ly.expires(m)) : "No points"], ["This year", `${m.nights} nights, ${money(m.sp)} status points`], ["Next level", t ? `${t.n}: ${t.nights === Infinity ? "" : `${Math.max(0, t.nights - m.nights)} nights or `}${money(Math.max(0, t.sp - m.sp))} status points more` : "Highest level"]]; };
+const Stay = ({ d, id }: { d: DB; id: string }) => {
+  const r = by(d.rsv, "id", id)!, m = ly.loyal(d, r.loy), L = ly.blocks(d, r), c = ly.calc(d, r, m), done = ly.credited(d, id);
+  return <div className="detail"><h3>{fo.guestName(r)}</h3>{m ? <Facts items={memberFacts(m)} /> : <p className="mute">No member number on this reservation.</p>}
+    <Facts items={done ? [["Credited", `${money(Number(done.points))} points, ${done.nights} nights`, "good"]] : [["Folio charges", money(c.gross)], ["Not eligible", money(c.out)], ["Eligible amount", money(c.base)], ["In euro", c.eur.toFixed(2)], [`${c.tier}, ${c.rate} for 10 euro`, `${money(c.points)} points`], ["Status", `${money(c.sp)} status points, ${c.nights} nights`]]} />
+    {!done && L.length > 0 && <ul className="log">{L.map((x) => <li key={x}>{x}</li>)}</ul>}</div>;
+};
+const STAYS: Scr = {
+  tabs: ["In House", "Arriving", "Checked Out"], cols: "id:Rsv No|room:Room|name:Guest|arr:Arrival:d|dep:Departure:d|src:Source|loy:Member|lev:Level|b:Balance:m|pts:Points of this stay:n", empty: "No reservation in this list",
+  rows: (d, t) => d.rsv.filter((r) => !r.arch && (t === "Arriving" ? ["Definite", "Tentative"].includes(r.status) && r.arr <= d.sysDate : r.status === t) && (t !== "Checked Out" || r.loy)).map((r) => { const m = ly.loyal(d, r.loy), x = ly.credited(d, r.id); return { id: r.id, room: r.room, name: fo.guestName(r), arr: r.arr, dep: r.dep, src: r.ta ? "Travel agent" : r.src, loy: r.loy ?? "", lev: m ? ly.level(m).n : "", b: fo.bal(d, r.id), pts: x ? x.points : "" }; }),
+  detail: (d, r) => <Stay d={d} id={r.id} />,
+  acts: (t) => t === "Checked Out" ? [{ n: "Credit Points", main: true, when: (r) => r.pts === "", run: (d, r) => ly.credit(d, r.id), ok: (c) => `${money((c as { points: number }).points)} points are credited` }, { n: "Write Note", f: [{ k: "text", n: "Note", t: "area" }], run: (d, r, v) => { need(v.text, 'Field "Note" is required'); by(d.rsv, "id", r.id)!.notes.push({ type: "Information", text: v.text, by: d.user, at: now() }); } }]
+    : [{ n: "Enroll", main: true, when: (r) => !r.loy, note: "Ask the guest first. The membership is free.", run: (d, r) => ly.enroll(d, r.id), ok: (m) => `Member ${(m as ly.Loy).id} is made` }, { n: "Link Member", f: [{ k: "m", n: "Member", t: "look", list: (d) => ly.loyals(d).map((m) => ({ v: m.id, n: m.name })) }], run: (d, r, v) => ly.link(d, r.id, v.m) }, ...(t === "In House" ? [{ n: "Pay With Points", when: (r: V) => !!r.loy && r.b > 0, f: [{ k: "p", n: "Points", t: "num" as const }], v: () => ({ p: ly.BLOCK }), note: `${money(ly.BLOCK)} points pay ${ly.BLOCK_EUR} euro. The amount goes to the city ledger of ${ly.AR} Loyalty Programme, and the programme pays it later.`, run: (d: DB, r: V, v: V) => ly.payPoints(d, r.id, Number(v.p)), ok: (a: unknown) => `${money(a as number)} is paid with points` }] : [])],
+};
+const MEMBERS: Scr = {
+  cols: "id:Member|name:Name|lev:Level|points:Points:n|nights:Nights this year:n|sp:Status points:n|join:Joined:d", empty: "No member yet. Enroll a guest in tab Stays", rows: (d) => ly.loyals(d).map((m) => ({ ...m, lev: ly.level(m).n })), detail: (d, r) => <div className="detail"><h3>{r.name}</h3><Facts items={memberFacts(ly.loyal(d, r.id)!)} /></div>,
+  acts: [{ n: "Add Practice Points", main: true, f: [{ k: "points", n: "Reward points", t: "num" }, { k: "sp", n: "Status points", t: "num" }, { k: "nights", n: "Nights", t: "num" }], v: () => ({ points: 10000, sp: 0, nights: 0 }), note: "Only for practice. In a hotel, points come from stays.", run: (d, r, v) => ly.practice(d, r.id, { points: Number(v.points) || 0, sp: Number(v.sp) || 0, nights: Number(v.nights) || 0 }) }],
+};
+export function Loyalty({ tab }: { tab: string }) {
+  const db = useDb(), k = TABS.some((x) => x[0] === tab) ? tab : "how";
+  return <><h1>Loyalty</h1><p className="mute">A programme of a hotel chain. This page is not a part of Realta.</p><Tabs list={TABS} cur={k} on={(x) => go(PID, x)} /><div className="rise" key={k}>{k === "how" ? <How /> : k === "stays" ? <List s={STAYS} pid={PID} /> : k === "members" ? <List s={MEMBERS} pid={PID} /> : <Grid id="id" cols={cols("date:Date:d|member:Member|name:Name|rsv:Reservation|text:Description|points:Points:n|sp:Status points:n|nights:Nights:n|by:User")} rows={[...see(db, "LOYTX")].reverse()} empty="No points yet" />}</div></>;
+}

@@ -23,7 +23,7 @@ Practice copy of Realta Rhapsody, a hotel system. The learner trusts it, so a wr
 
 ## Learning content
 
-- Stories are in `roles.ts` (`FLOWS`), cases in `cases.ts` and `cases-daily.ts` (tools in `casekit.ts`), missions in `missions.ts`. A step is a program code, an action name and the people who may do it. After a change, play the steps in the app and see the mark move.
+- Stories are in `roles.ts` (`FLOWS`) and `stories.ts`, cases in `cases.ts`, `cases-daily.ts` and `cases-more.ts` (tools in `casekit.ts`), missions in `missions.ts`. A step is a program code, an action name and the people who may do it. After a change, play the steps in the app and see the mark move.
 - A case has `make` (breaks the data) and `todo` (what is still wrong). `todo` reads only hotel data, never the path the player took. `make` must work on a hotel of any age.
 
 ## Hotels

@@ -7,9 +7,11 @@ A practice hotel for people who must learn Realta Rhapsody, the hotel system. Yo
 ## What you can do
 
 - **Open every program of the guide.** 929 program codes, with the same names and codes as Rhapsody.
-- **Work as 26 people.** Each person has a menu, a job list and a position. A floor supervisor cannot approve, and a manager cannot approve their own request.
+- **Work as 28 people.** Each person has a menu, a job list and a position. A floor supervisor cannot approve, and a manager cannot approve their own request.
 - **Follow one request through the hotel.** Request, approval, order, receiving, invoice, payment, ledger. Coworkers sign, refuse, or ask a question.
-- **Solve 61 cases with wrong data.** Typing mistakes, two departments that do not agree, wrong setup, a power cut, and a last night with five random problems. Only the hotel data decides if a case is solved.
+- **Solve 89 cases with wrong data.** Typing mistakes, two departments that do not agree, wrong setup, a power cut, and a last night with five random problems. Only the hotel data decides if a case is solved.
+- **Learn a loyalty program.** A practice page with levels, points and rewards in the style of ALL Accor. Golf, driving range and club membership have their own people and stories.
+- **Read the main flows.** The Learn page shows how work moves between departments. This is our reading of the guide, not text of Realta.
 - **Come back each day.** New tasks, five questions, a weekly mission, levels, milestones and achievements.
 
 | | |
@@ -54,7 +56,7 @@ The program names, codes, buttons, fields and the order of the main work come fr
 - the screen design, which is new and does not copy Rhapsody
 - most setup programs (241 of 267), which share one general form with the fields of the guide
 
-IT lab, stories, cases and the game do not exist in Realta.
+IT lab, Loyalty, stories, main flows, cases and the game do not exist in Realta.
 
 ## For developers
 
