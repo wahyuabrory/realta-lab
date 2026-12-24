@@ -2,6 +2,10 @@
 import { useSyncExternalStore } from "react";
 import { Err, logAct, type DB } from "../engine/db";
 import { seed } from "../engine/seed";
+import { up } from "../engine/up";
+import { keepGame, openDay, tick } from "../engine/game";
+import { plan, ready, work } from "../engine/office";
+import type { Paper } from "./list";
 import index from "../gen/index.json";
 
 export interface Prog { id: string; name: string; mod: string; type: string; desc: string }
@@ -12,11 +16,11 @@ export const MODS: Record<string, string> = { HT: "Front Office", HS: "Hospitali
 export const TYPES: Record<string, string> = { M: "Maintenance", T: "Transaction", I: "Inquiry", B: "Batch", R: "Report" };
 
 export type Sync = "saved" | "saving" | "offline" | "login";
-interface S { db: DB; v: number; dirty: boolean; sync: Sync; tabs: string[]; cur: string; arg: string; guide: boolean; menu: boolean; msg: { bad: boolean; text: string; n: number } | null }
+interface S { db: DB; v: number; dirty: boolean; sync: Sync; tabs: string[]; cur: string; arg: string; guide: boolean; menu: boolean; paper: Paper | null; find: boolean; who: boolean; msg: { bad: boolean; text: string; news: string[]; n: number } | null }
 const LS = "realta-lab-1", read = <T,>(k: string): T | null => { try { return JSON.parse(localStorage.getItem(k) ?? "null") as T | null; } catch { return null; } };
 const cached = read<{ v: number; dirty: boolean; db: DB }>(LS);
 const route = () => { const [cur = "home", arg = ""] = decodeURIComponent(location.hash.replace(/^#\/?/, "")).split("~"); return { cur: cur || "home", arg }; };
-let s: S = { db: cached?.db ?? seed(), v: cached?.v ?? 0, dirty: cached?.dirty ?? false, sync: "saved", tabs: read<string[]>(LS + "-tabs") ?? [], ...route(), guide: false, menu: false, msg: null };
+let s: S = { db: cached ? up(cached.db) : seed(), v: cached?.v ?? 0, dirty: cached?.dirty ?? false, sync: "saved", tabs: read<string[]>(LS + "-tabs") ?? [], ...route(), guide: false, menu: innerWidth >= 1100 && localStorage.getItem(LS + "-menu") !== "0", paper: null, find: false, who: false, msg: null };
 const subs = new Set<() => void>();
 export const get = () => s;
 export function set(p: Partial<S>) { s = { ...s, ...p }; subs.forEach((f) => f()); }
@@ -25,29 +29,42 @@ export const useDb = () => useS().db;
 const local = () => { try { localStorage.setItem(LS, JSON.stringify({ v: s.v, dirty: s.dirty, db: s.db })); } catch { /* cloud copy still exists */ } };
 
 export const go = (id: string, arg = "") => { location.hash = `/${id}${arg ? `~${encodeURIComponent(arg)}` : ""}`; };
-const open = () => { const r = route(); const tabs = BYID.has(r.cur) && !s.tabs.includes(r.cur) ? [...s.tabs, r.cur].slice(-12) : s.tabs; localStorage.setItem(LS + "-tabs", JSON.stringify(tabs)); set({ ...r, tabs, menu: false, msg: null }); };
+const open = () => { const r = route(); const tabs = BYID.has(r.cur) && !s.tabs.includes(r.cur) ? [...s.tabs, r.cur].slice(-12) : s.tabs; localStorage.setItem(LS + "-tabs", JSON.stringify(tabs)); set({ ...r, tabs, ...(innerWidth < 1100 ? { menu: false } : {}), paper: null, find: false }); };
 addEventListener("hashchange", open); open();
 export function closeTab(id: string) { const i = s.tabs.indexOf(id), tabs = s.tabs.filter((t) => t !== id); localStorage.setItem(LS + "-tabs", JSON.stringify(tabs)); set({ tabs }); if (s.cur === id) go(tabs[Math.max(0, i - 1)] ?? "home"); }
 
 let mt = 0, mn = 0;
-export function say(text: string, bad = false) { set({ msg: { text, bad, n: ++mn } }); clearTimeout(mt); mt = window.setTimeout(() => set({ msg: null }), bad ? 9000 : 3500); }
+export function say(text: string, bad = false, news: string[] = []) { set({ msg: { text, bad, news, n: ++mn } }); clearTimeout(mt); mt = window.setTimeout(() => set({ msg: null }), bad ? 9000 : news.length ? 6500 : 3500); }
+/** IT can remove one button of a program from a menu (SAM01100) */
+export const barred = (db: DB, pid: string, act: string) => !!db.groups.find((x) => x.id === db.users.find((u) => u.id === db.user)?.group)?.noBtn?.includes(`${pid} ${act}`.toLowerCase());
 /** Every change goes through here: it works on a copy, writes the log that missions read, and keeps the old data if a rule fails. */
-export function run<T>(pid: string, act: string, f: (db: DB) => T, o: { key?: string; ok?: string | ((r: T) => string) } = {}): boolean {
+/** called after each saved action, inside the same change */
+export const after: ((db: DB) => string[])[] = [(db) => { plan(db); return tick(db); }];
+export function run<T>(pid: string, act: string, f: (db: DB) => T, o: { key?: string; ok?: string | ((r: T) => string); quiet?: boolean } = {}): boolean {
   const db = structuredClone(s.db);
-  try { const k = db.locks.find((x) => x.pid === pid && x.user !== db.user); if (k && !/^(Print|Refresh)/.test(act)) throw new Err(`Data ${k.key} is locked by user ${k.user}. Close the program there, or End Task in SAM01300 - User Locking`); const r = f(db); logAct(db, pid, act, o.key ?? ""); s = { ...s, db, dirty: true }; local(); later(); say(typeof o.ok === "function" ? o.ok(r) : o.ok ?? `${act} is complete`); return true; }
+  try { const k = db.locks.find((x) => x.pid === pid && x.user !== db.user); if (k && !/^(Print|Refresh)/.test(act)) throw new Err(`Data ${k.key} is locked by user ${k.user}. Close the program there, or End Task in SAM01300 - User Locking`); const srv = db.devices.find((x) => x.id === "RHAP-SRV"); if (srv && !srv.ok && !["lab", "mission", "login", "office", "desk"].includes(pid)) throw new Err(`Cannot connect to the Rhapsody server: ${srv.fault}. Report to IT`); const g = db.groups.find((x) => x.id === db.users.find((u) => u.id === db.user)?.group); if (barred(db, pid, act)) throw new Err(`Menu ${g!.id} has no access to button ${act}. IT gives it in SAM01100, Button access`); openDay(db); const r = f(db); if (pid !== "office") logAct(db, pid, act, o.key ?? ""); const news = after.flatMap((x) => x(db)); s = { ...s, db, dirty: true }; local(); later(); if (!o.quiet) say(typeof o.ok === "function" ? o.ok(r) : o.ok ?? `${act} is complete`, false, news); else if (news.length) say(news[0]!, false, news.slice(1)); else set({}); return true; }
   catch (e) { if (!(e instanceof Err)) console.error(e); say(e instanceof Err ? e.message : `Unexpected error: ${String(e)}`, true); return false; }
 }
-export function reset() { s = { ...s, db: seed(), dirty: true }; local(); later(); say("Practice hotel is back to day one"); }
+/** change the person without a password. The real login is the button Log in with password */
+export const actAs = (id: string) => run("login", "Switch User", (db) => { const u = db.users.find((x) => x.id === id); if (!u) throw new Err("User not found"); if (u.locked || u.inactive || !u.group) throw new Err(`${id} is ${u.locked ? "locked" : u.inactive ? "inactive" : "without a menu"}. IT must correct it in SAM01200`); db.user = id; return u; }, { ok: (u) => `You work as ${u.name.split(" ")[0]}, ${u.pos || "no position"}` });
+/** coworkers answer while this page has the focus, so two devices do not answer at the same time */
+setInterval(() => { if (document.visibilityState !== "visible" || !document.hasFocus() || !ready(s.db)) return; let T: string[] = []; run("office", "Answer", (db) => { T = work(db); }, { ok: () => T.join(". ") || "Your coworkers are busy" }); }, 5000);
+export const toggleMenu = () => { if (innerWidth >= 1100) localStorage.setItem(LS + "-menu", s.menu ? "0" : "1"); set({ menu: !s.menu }); };
+export function reset() { s = { ...s, db: keepGame(s.db, up(seed())), dirty: true }; local(); later(); say("Practice hotel is back to day one"); }
 
+/** a big hotel is packed before it goes to the cloud, about ten times smaller */
+async function pack(db: DB) { const text = JSON.stringify(db); if (typeof CompressionStream === "undefined" || text.length < 200_000) return text; const b = new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer()); let x = ""; for (let i = 0; i < b.length; i += 8192) x += String.fromCharCode(...b.subarray(i, i + 8192)); return JSON.stringify({ sysDate: db.sysDate, rsv: [], gz: btoa(x) }); }
+async function unpack(text: string): Promise<DB> { const j = JSON.parse(text) as DB & { gz?: string }; if (!j.gz) return j; const b = Uint8Array.from(atob(j.gz), (c) => c.charCodeAt(0)); return JSON.parse(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).text()) as DB; }
 // cloud: optimistic version number; the newest saved copy wins when two devices edit at the same time
 let st = 0, busy = false;
 const later = () => { clearTimeout(st); st = window.setTimeout(push, 1200); };
 async function push() {
   if (busy) return later(); if (!s.dirty) return; busy = true; set({ sync: "saving" }); const sent = s.db;
   try {
-    const r = await fetch("/api/state", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ base: s.v, data: JSON.stringify(sent) }) });
+    const r = await fetch("/api/state", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ base: s.v, data: await pack(sent) }) });
     if (r.status === 401) set({ sync: "login" });
     else if (r.status === 409) { busy = false; await pull(true); say("Another device saved newer data. This screen now shows that data.", true); }
+    else if (r.status === 413) { set({ sync: "offline" }); say("The practice hotel is too big to save. Use HTB03100 to archive, or reset it in IT lab", true); }
     else if (!r.ok) throw new Error(String(r.status));
     else { const { v } = (await r.json()) as { v: number }; const same = s.db === sent; set({ v, dirty: !same, sync: "saved" }); local(); if (!same) later(); }
   } catch { set({ sync: "offline" }); window.setTimeout(later, 8000); } finally { busy = false; }
@@ -58,11 +75,11 @@ export async function pull(force = false) {
     const r = await fetch(`/api/state?v=${force ? -1 : s.v}`); if (r.status === 401) return set({ sync: "login" }); if (!r.ok) throw 0;
     const j = (await r.json()) as { v: number; data?: string | null };
     if (s.dirty && !force) return;
-    if (j.data) { set({ db: JSON.parse(j.data) as DB, v: j.v, dirty: false, sync: "saved" }); local(); } else if (j.v === 0) { set({ v: 0, dirty: true }); later(); } else set({ sync: "saved" });
+    if (j.data) { const db = up(await unpack(j.data)); if (s.dirty && !force) return; set({ db, v: j.v, dirty: false, sync: "saved" }); local(); } else if (j.v === 0) { set({ v: 0, dirty: true }); later(); } else set({ sync: "saved" });
   } catch { set({ sync: "offline" }); }
 }
 addEventListener("focus", () => void pull()); addEventListener("online", () => (s.dirty ? later() : void pull()));
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && s.dirty) void push(); else if (document.visibilityState === "visible") void pull(); });
 if (s.dirty) later(); else void pull();
 
-export const allowed = (db: DB, id: string) => { const p = BYID.get(id); if (!p) return true; const g = db.groups.find((x) => x.id === db.users.find((u) => u.id === db.user)?.group); return !!g && (g.mods.includes("*") || g.mods.includes(p.mod)) && !g.deny.includes(id); };
+export const allowed = (db: DB, id: string) => { const p = BYID.get(id); if (!p) return true; const g = db.groups.find((x) => x.id === db.users.find((u) => u.id === db.user)?.group); return !!g && (g.mods.includes("*") || g.mods.includes(p.mod) || !!g.allow?.includes(id)) && !g.deny.includes(id); };
