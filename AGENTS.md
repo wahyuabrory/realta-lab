@@ -33,7 +33,7 @@ Practice copy of Realta Rhapsody, a hotel system. The learner trusts it, so a wr
 ## Screens
 
 - Build from `kit.tsx` and `list.tsx`. A new list program is one entry in `more.tsx` or `club.tsx`.
-- Colors come from the variables in `style.css`. Chrome is neutral, `--h` is the hue of a department, green is the main action. Six font sizes: 12, 14, 16, 20, 28, 44.
+- Colors come from the variables in `style.css`. Chrome is neutral, `--h` is the hue of a department, yellow is the main action and the good state, and there is no green. Six font sizes: 12, 14, 16, 20, 28, 44.
 - Every control works with the keyboard, has a name, and fits a 320 px screen.
 - Text is simple English: short sentences, one idea each, no exclamation marks.
 
