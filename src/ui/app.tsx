@@ -26,6 +26,7 @@ import { Lab } from "./lab";
 import { hue } from "./hue";
 import { Count, Learn, Player, Shift, Tag } from "./game";
 import { ApprovalSetup, Desk, Duties, People, StoryBar } from "./office";
+import { LoginBox, Users } from "./account";
 import { SettingsBox, SettingsBtn } from "./settings";
 import { totals } from "../engine/office";
 import { Loyalty } from "./loyalty";
@@ -94,13 +95,12 @@ const SYNC = {
   conflict: [CloudOff, "Choose a copy"],
 } as const;
 function SyncBtn() {
-  const { sync, dirty } = useS();
+  const { sync, dirty, me } = useS();
+  if (!me) return <Btn kind="main" title="Log in to save changes" onClick={() => set({ login: "open" })}>Log in</Btn>;
   const k = sync === "saved" || sync === "saving" ? (dirty ? "saving" : "saved") : sync;
   const [V, t] = SYNC[k], cls = `sync ${k === "saved" || k === "saving" ? "mute" : "amber"}`;
-  const press = () => (k === "conflict" ? set({ choose: true }) : k === "offline" ? (say("Trying to save to the cloud"), void saveNow()) : say(t));
-  return <>{k === "login"
-    ? <a className={`btn bare ${cls}`} href="/" aria-label={t} title={t}><V {...I} /><span>{t}</span></a>
-    : <Btn kind="bare" className={cls} aria-label={t} title={t} onClick={press}><V {...I} /><span>{t}</span></Btn>}
+  const press = () => (k === "login" ? set({ login: "open" }) : k === "conflict" ? set({ choose: true }) : k === "offline" ? (say("Trying to save to the cloud"), void saveNow()) : say(t));
+  return <><Btn kind="bare" className={cls} aria-label={t} title={t} onClick={press}><V {...I} /><span>{t}</span></Btn>
     <span className="sr" role="status">{t}</span></>;
 }
 function ClashModal() {
@@ -123,10 +123,10 @@ export function App() {
   const at = p ? "programs" : cur;
   return <div className={`app ${guide && p ? "with-guide" : ""} ${s.menu ? "with-menu" : ""}`} style={mhue(p?.mod)}><Side />
     <nav className="rail" aria-label="Main">{[NAV[0]!, NAV[1]!, ["programs", "Programs"] as [string, string], NAV[2]!, NAV[3]!].map(([k, n]) => <button key={k} type="button" aria-current={at === k && !s.menu || (k === "programs" && s.menu) ? "page" : undefined} onClick={() => (k === "programs" ? toggleMenu() : (set({ menu: false }), go(k)))}><i><Icon n={k} size={22} />{k === "desk" && <Badge />}</i><span>{n}</span></button>)}</nav>
-    <header className="top"><button type="button" className="brand" onClick={() => go("home")} aria-label="Realta Lab, home"><Logo /></button><p className="crumb">{p ? <><button type="button" onClick={() => { if (!s.menu) toggleMenu(); }}>{MODS[p.mod]}</button><i>/</i><b>{p.name}</b></> : <b>{NAV.find((x) => x[0] === cur)?.[1] ?? "Realta Lab"}</b>}</p>
+    <header className="top"><button type="button" className="brand" onClick={() => go("home")} aria-label="Realta Lab, home"><Logo /></button><p className="crumb">{p ? <><button type="button" onClick={() => { if (!s.menu) toggleMenu(); }}>{MODS[p.mod]}</button><i>/</i><b>{p.name}</b></> : <b>{NAV.find((x) => x[0] === cur)?.[1] ?? (cur === "users" ? "Users" : "Realta Lab")}</b>}</p>
       <SyncBtn /><span className="date" title="System date of the hotel"><CalendarDays {...I} />{fmtDate(db.sysDate)}</span><Btn kind="bare" className="tfind" aria-label="Find a program" onClick={() => set({ find: true })}><Search {...I} /></Btn><Btn className="shiftlink" style={hue()} onClick={() => go("home")} aria-label={`${left ? `${left} items left in today's shift` : "Shift complete"}. Lv ${lv.n}`}><Target {...I} /><span>{left ? `${left} left` : "Complete"}</span><b>Lv {lv.n}</b></Btn><Btn kind="bare" title="Change user (U)" onClick={() => set({ who: true })} aria-label={`User ${db.user}. Change user`}><UserRound {...I} /><span>{db.user}</span></Btn><SettingsBtn /></header>
     <main ref={main}>{tabs.length > 0 && p && <div className="opentabs">{tabs.map((t, i) => <span key={t} className={t === cur ? "on" : ""} style={mhue(prog(t)?.mod)}><button type="button" aria-current={t === cur ? "page" : undefined} onClick={() => go(t)} title={prog(t)?.name}>{i < 9 && <kbd>{i + 1}</kbd>}{t === cur ? prog(t)?.name : t}</button><button type="button" aria-label={`Close ${prog(t)?.name}`} onClick={() => closeTab(t)}><X {...I} size={16} /></button></span>)}</div>}
       {s.clash && <aside className="now1" style={hue()} role="alert"><div><b>This hotel has two copies</b><p className="mute">Another device saved newer data. Your work on this device is not in the cloud yet.</p></div><Bar><Btn kind="main" onClick={() => set({ choose: true })}>Choose a copy</Btn></Bar></aside>}
-      <StoryBar /><div className="page" key={cur}><Safe key={["desk", "missions"].includes(cur) ? cur : cur + s.arg}>{p && Sc ? <><div className="phead"><span className="tile"><Icon n={p.mod} size={26} /></span><div><h1>{p.name}</h1><p className="mute">{p.id}, {TYPES[p.type]!.toLowerCase()}</p></div><Btn aria-pressed={guide} title="Guide (H)" onClick={() => set({ guide: !guide })}><BookOpen {...I} />Guide</Btn></div>{goal && <p className="goal" style={hue()}><Target {...I} /><span><b>{task(goal.id)!.t(goal.p, db)}</b> <span className="mute">{task(goal.id)!.how}</span></span></p>}{ok ? <Sc pid={cur} /> : <div className="pad"><p className="red">User {db.user} has no access to this program.</p><p className="mute">In a hotel, IT gives access in SAM01100 Menu Access. Change to a person of that department, or to ADMIN.</p><Bar><Btn onClick={() => set({ who: true })}>Change person</Btn></Bar></div>}</> : cur === "missions" ? <Learn tab={s.arg} /> : cur === "lab" ? <Lab /> : cur === "loyalty" ? <Loyalty tab={s.arg} /> : cur === "desk" ? <Desk /> : cur === "home" ? <Home /> : <p className="mute pad">This program is not in the guide.</p>}</Safe></div></main>
-    {guide && p && <Guide key={cur} pid={cur} />}{s.find && <Palette />}<Toast /><AskHost /><PaperHost />{s.who && <People login={login} />}{s.settings && <SettingsBox />}{s.choose && s.clash && <ClashModal />}<Keys /></div>;
+      <StoryBar /><div className="page" key={cur}><Safe key={["desk", "missions"].includes(cur) ? cur : cur + s.arg}>{p && Sc ? <><div className="phead"><span className="tile"><Icon n={p.mod} size={26} /></span><div><h1>{p.name}</h1><p className="mute">{p.id}, {TYPES[p.type]!.toLowerCase()}</p></div><Btn aria-pressed={guide} title="Guide (H)" onClick={() => set({ guide: !guide })}><BookOpen {...I} />Guide</Btn></div>{goal && <p className="goal" style={hue()}><Target {...I} /><span><b>{task(goal.id)!.t(goal.p, db)}</b> <span className="mute">{task(goal.id)!.how}</span></span></p>}{ok ? <Sc pid={cur} /> : <div className="pad"><p className="red">User {db.user} has no access to this program.</p><p className="mute">In a hotel, IT gives access in SAM01100 Menu Access. Change to a person of that department, or to ADMIN.</p><Bar><Btn onClick={() => set({ who: true })}>Change person</Btn></Bar></div>}</> : cur === "missions" ? <Learn tab={s.arg} /> : cur === "lab" ? <Lab /> : cur === "loyalty" ? <Loyalty tab={s.arg} /> : cur === "desk" ? <Desk /> : cur === "users" ? <Users /> : cur === "home" ? <Home /> : <p className="mute pad">This program is not in the guide.</p>}</Safe></div></main>
+    {guide && p && <Guide key={cur} pid={cur} />}{s.find && <Palette />}<Toast /><AskHost /><PaperHost />{s.who && <People login={login} />}{s.settings && <SettingsBox />}{s.login && <LoginBox />}{s.choose && s.clash && <ClashModal />}<Keys /></div>;
 }

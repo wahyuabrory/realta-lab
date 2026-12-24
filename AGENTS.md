@@ -28,7 +28,14 @@ Practice copy of Realta Rhapsody, a hotel system. The learner trusts it, so a wr
 
 ## Hotels
 
-`#hotel` is `private/hotel.ts` when that file exists, and the sample hotel in all other cases. Only `src/hotel/index.ts` imports it. That file gives all hotels of the build and the one that this device chose in Settings. Each hotel has its own save: a browser key and a row in table `hotel`. Read rooms, outlets, venues and menu from the profile. Test a change on both: `SAMPLE=1 npm run build` uses the sample. Real names, guest data, addresses of devices and passwords stay out of git, also in `private/`.
+The sample hotel is in the app code. `private/hotel.ts` is not: `vite.config.ts` writes it to `/hotel/<id>.json`, and the worker gives that file only to accounts that can open the hotel. Never import it in `src`, because everybody can read the app code. `src/hotel/index.ts` reads the account and the chosen hotel before the first screen. Each hotel has its own save: a browser key for each account, and one row in table `hotel` that all its accounts share. Read rooms, outlets, venues and menu from the profile. Test a change on both: `SAMPLE=1 npm run build` uses the sample. Real names, guest data, addresses of devices and passwords stay out of git, also in `private/`.
+
+## Accounts
+
+- `me` in the store is the account of Realta Lab. `db.user` is a practice person of the hotel. Do not mix them.
+- A visitor has no account and sees the sample hotel. `run` keeps no change of a visitor and opens the login window. Only the practice login (pid `login`) works.
+- The worker is the real gate. It lists what is public, and everything else needs a login. A new public file needs a place in `PUBLIC` in `worker/index.ts`.
+- The admin has no row in table `user`. Its password is the secret `PASSCODE`.
 
 ## Screens
 

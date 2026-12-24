@@ -60,17 +60,17 @@ IT lab, Loyalty, stories, main flows, cases and the game do not exist in Realta.
 
 ## For developers
 
-React and TypeScript in the browser, one Cloudflare Worker with a passcode, and one row in D1. The whole hotel is one JSON value.
+React and TypeScript in the browser, one Cloudflare Worker with accounts, and one row in D1 for each hotel. The whole hotel is one JSON value. Everybody can look at the sample hotel. To change something, a person logs in.
 
 | Folder | What it has |
 |---|---|
 | `src/engine` | Hotel rules, no screen code: front office, outlets, night audit, accounting, approval, coworkers, cases, game |
 | `src/ui` | Screens |
 | `src/hotel` | The sample hotel: rooms, outlets, menu |
-| `worker` | Passcode page and cloud save |
+| `worker` | Accounts and cloud save |
 | `tools` | Python scripts that turn the official help site into data |
 
-**Your own hotel.** Copy `src/hotel/default.ts` to `private/hotel.ts` and change the rooms, outlets and menu. The build uses that file when it exists, and git ignores it.
+**Your own hotel.** Copy `src/hotel/default.ts` to `private/hotel.ts` and change the rooms, outlets and menu. When that file exists, the worker gives it only to people who can open that hotel, and git ignores it. It is not in the app code.
 
 **Guide pictures and field text.** They belong to Realta. The scripts in `tools` download them for your own use. Run them in this order: `toc.py`, `crawl.py`, `parse.py`, `images.py`, `ocr.py`, `pack.py`, `derive.py`, `guide.py`. Without them the practice programs work, but the guide panel is empty.
 
@@ -81,10 +81,12 @@ npx wrangler d1 create realta-lab          # put the new id in wrangler.jsonc
 npx wrangler d1 execute realta-lab --remote --file worker/schema.sql
 # Upgrading an older single-hotel database (table `state` -> `hotel`):
 npx wrangler d1 execute realta-lab --remote --file worker/migrate-hotel.sql
-npx wrangler secret put PASSCODE           # what you type on the first page
-npx wrangler secret put SESSION_KEY        # a long random text
+npx wrangler secret put PASSCODE           # the password of the account admin. Use a long one
+npx wrangler secret put SESSION_KEY        # a long random text. If it changes, every user needs a new password
 npm run deploy
 ```
+
+Run `schema.sql` again after an update: it only adds tables that do not exist. Then log in as `admin`, and open **Settings**, **Users** to make accounts. The app makes each password and shows it one time.
 
 `AGENTS.md` has the rules for changes, for people and for coding agents.
 

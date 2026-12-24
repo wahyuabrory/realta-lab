@@ -2,12 +2,6 @@
   "name": "realta-lab",
   "private": true,
   "type": "module",
-  "imports": {
-    "#hotel": {
-      "own": "./private/hotel.ts",
-      "default": "./src/hotel/default.ts"
-    }
-  },
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc -p . && tsc -p worker",

@@ -7,13 +7,13 @@ import { Columns } from "./charts";
 import { askOn, Bar, Btn, cols, Fields, Grid, PracticeNote, Tabs, type F, type V } from "./kit";
 import { key, own, rec, tab, TABLES } from "../engine/tables";
 import { paper } from "./list";
-import { go, prog, run, say, useDb } from "./store";
+import { go, prog, run, say, useDb, useS } from "./store";
 
 type P = { pid: string };
 interface SF { n: string; t: string; o?: string[]; src?: string; max?: number; h?: string }
 interface Spec { forms: string[]; pre: string[]; buttons: { n: string; h: string; e: string; c: string }[]; procs: { a: string; c: string; f: SF[] }[]; labels: { n: string; ro?: boolean; grid?: boolean; h?: string; c?: string }[] }
 const cache = new Map<string, Promise<Record<string, Spec>>>();
-export const useSpec = (pid: string) => { const [s, setS] = useState<Spec | null | undefined>(undefined), mod = pid.slice(0, 2); useEffect(() => { let on = true; setS(undefined); if (!cache.has(mod)) cache.set(mod, fetch(`/spec/${mod}.json`).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json() as Promise<Record<string, Spec>>; })); cache.get(mod)!.then((d) => on && setS(d[pid] ?? null), () => { cache.delete(mod); if (on) setS(null); }); return () => { on = false; }; }, [pid, mod]); return s; };
+export const useSpec = (pid: string) => { const me = !!useS().me, [s, setS] = useState<Spec | null | undefined>(me ? undefined : null), mod = pid.slice(0, 2); useEffect(() => { let on = true; if (!me) return setS(null); setS(undefined); if (!cache.has(mod)) cache.set(mod, fetch(`/spec/${mod}.json`).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json() as Promise<Record<string, Spec>>; })); cache.get(mod)!.then((d) => on && setS(d[pid] ?? null), () => { cache.delete(mod); if (on) setS(null); }); return () => { on = false; }; }, [pid, mod, me]); return s; };
 
 export function Master({ pid }: P) {
   const db = useDb(), m = MASTERS[pid]!, rows = m.rows(db), [sel, setSel] = useState(""), cur = rows.find((r) => String(r[m.key]) === sel), locked = m.f[0]!.ro, ask = askOn(sel), askNew = askOn("");
