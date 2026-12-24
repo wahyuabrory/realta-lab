@@ -28,11 +28,12 @@ Practice copy of Realta Rhapsody, a hotel system. The learner trusts it, so a wr
 
 ## Hotels
 
-`#hotel` is `private/hotel.ts` when that file exists, and the sample hotel in all other cases. Read rooms, outlets, venues and menu from the profile. Test a change on both: `SAMPLE=1 npm run build` uses the sample. Real names, guest data, addresses of devices and passwords stay out of git, also in `private/`.
+`#hotel` is `private/hotel.ts` when that file exists, and the sample hotel in all other cases. Only `src/hotel/index.ts` imports it. That file gives all hotels of the build and the one that this device chose in Settings. Each hotel has its own save: a browser key and a row in table `hotel`. Read rooms, outlets, venues and menu from the profile. Test a change on both: `SAMPLE=1 npm run build` uses the sample. Real names, guest data, addresses of devices and passwords stay out of git, also in `private/`.
 
 ## Screens
 
 - Build from `kit.tsx` and `list.tsx`. A new list program is one entry in `more.tsx` or `club.tsx`.
+- Light and dark come from `light-dark()` and the `color-scheme` of the page. Keep `cssTarget` in `vite.config.ts`: with an older target the build breaks the theme switch, and dev mode does not show it. Test a theme change with the real control on the built app.
 - Colors come from the variables in `style.css`. Chrome is neutral, `--h` is the hue of a department, yellow is the main action and the good state, and there is no green. Six font sizes: 12, 14, 16, 20, 28, 44.
 - Every control works with the keyboard, has a name, and fits a 320 px screen.
 - Text is simple English: short sentences, one idea each, no exclamation marks.

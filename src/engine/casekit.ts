@@ -27,7 +27,7 @@ export function chain(db: DB, code: string, qty: number, to: "PR" | "PO" | "RR" 
   out.INV = end(db, make(db, "ACC01", "PJT02200", { party, dept, src: out.RR.no, ref: `INV-${out.RR.no.slice(-4)}`, desc: `Invoice for ${out.RR.no}`, lines: [acc(db, "210-0002", out.RR.amount)] })); return out;
 }
 /** a journal that is already in GL, as if it came from a module */
-export const toGL = (db: DB, d: Doc) => { const j = db.sj.find((x) => x.no === d.no)!; j.status = "TRANSFERRED"; const L: JLine[] = j.lines; j.status = "PROCESSED"; db.docs.push({ no: `CBJ-X${d.no.slice(-4)}`, pid: "GLT00100", mod: "GL", date: d.date, dept: "ANG", party: "", cash: "", ref: d.no, desc: d.desc, status: "COMMITTED", amount: d.amount, tax: 0, paid: 0, by: "CA01", at: now(), log: ["From CBJ-"], lines: L.map((l) => ({ ...acc(db, l.acc, l.d || l.c, l.d ? "D" : "C") })) }); };
+export const toGL = (db: DB, d: Doc) => { const j = db.sj.find((x) => x.no === d.no)!; j.status = "TRANSFERRED"; const L: JLine[] = j.lines; j.status = "PROCESSED"; const g: Doc = { no: `CBJ-X${d.no.slice(-4)}`, pid: "GLT00100", mod: "GL", date: d.date, dept: "ANG", party: "", cash: "", ref: d.no, desc: d.desc, status: "COMMITTED", amount: d.amount, tax: 0, paid: 0, by: "CA01", at: now(), log: ["From CBJ-"], lines: L.map((l) => ({ ...acc(db, l.acc, l.d || l.c, l.d ? "D" : "C") })) }; db.docs.push(g); return g; };
 export const since = (db: DB, c: Ctx) => db.docs.filter((d) => d.at >= String(c.at));
 export const pr = (d: Doc) => TX[d.pid]?.kind === "pr", req = (d: Doc) => TX[d.pid]?.kind === "req";
 
@@ -35,7 +35,7 @@ export const pr = (d: Doc) => TX[d.pid]?.kind === "pr", req = (d: Doc) => TX[d.p
 export const F = {
   draft: { make: (db: DB): Ctx => ({ sr: as(db, "FB01", () => saveDoc(db, "ICT01100", { dept: "FBS", desc: "Water for the bar", wh: "MAIN", whTo: "BAR", lines: [line(db, "B001", 24)] })).no }), todo: (db: DB, c: Ctx) => st(doc(db, c, "sr"), ["CLOSED"], "The water is not in the bar yet") },
   room: {
-    make: (db: DB): Ctx => { const L = fo.inHouse(db).filter((r) => !r.shareOf && !r.group), a = L[0]!, b = L[1]!, l = fo.line(db, { folio: a.id, code: "LNDR", desc: `Laundry ${b.last}`, ...nett(95000), ref: "LND-4471", by: "FO02", rev: { "400-0004": 95000 } }); return { a: a.id, b: b.id, ra: a.room, rb: b.room, nb: b.last, id: l.id, amt: l.amt }; },
+    make: (db: DB): Ctx => { const L = fo.inHouse(db).filter((r) => !r.shareOf && !r.group); if (L.length < 2) for (const rm of freeR(db, 2 - L.length)) { dirtyFix(db, rm.no); L.push(stay(db, rm.no, true)); } const a = L[0]!, b = L[1]!, l = fo.line(db, { folio: a.id, code: "LNDR", desc: `Laundry ${b.last}`, ...nett(95000), ref: "LND-4471", by: "FO02", rev: { "400-0004": 95000 } }); return { a: a.id, b: b.id, ra: a.room, rb: b.room, nb: b.last, id: l.id, amt: l.amt }; },
     todo: (db: DB, c: Ctx) => { const on = (f: unknown) => sum(db.folio.filter((l) => l.folio === f && !l.void && ((l.ref === "LND-4471" && l.id >= Number(c.id)) || l.id === c.id || (l.code === "LNDR" && l.id > Number(c.id)) || (l.code === "REBATE" && l.id > Number(c.id)))), (l) => l.amt); return [...if1(Math.abs(on(c.a)) > 1, `The laundry is still on the folio of room ${c.ra}`), ...if1(Math.abs(on(c.b) - Number(c.amt)) > 1, `The folio of room ${c.rb} must have the laundry of ${money(Number(c.amt))} one time`)]; },
   },
   twin: {
@@ -43,7 +43,7 @@ export const F = {
     todo: (db: DB, c: Ctx) => [...st(doc(db, c, "b"), ["VOID"], "The invoice without a receiving record is still in the books"), ...if1(doc(db, c, "a")?.status !== "CLOSED", `${c.a} has the receiving record behind it. It must stay`)],
   },
   gl: {
-    make: (db: DB): Ctx => { const d = end(db, make(db, "ACC01", "CBT00200", { cash: "C0002", dept: "ANG", ref: "KW-771", desc: "Repair of the kitchen door", lines: [acc(db, "600-0003", 450000)] })); toGL(db, d); return { cb: d.no, a3: net(db, "600-0003"), a5: net(db, "600-0005") }; },
-    todo: (db: DB, c: Ctx) => { const x = Number(c.a3) - net(db, "600-0003"), y = net(db, "600-0005") - Number(c.a5); return [...if1(y !== 450000, `Repair and Maintenance (600-0005) must go up by 450,000. Now it is ${money(y)}`), ...if1(x !== 450000, `IT Expense (600-0003) must go down by 450,000. Now it is ${money(x)}`), ...if1(doc(db, c, "cb")?.status !== "CLOSED", "The payment itself was correct. Do not change it")]; },
+    make: (db: DB): Ctx => { const d = end(db, make(db, "ACC01", "CBT00200", { cash: "C0002", dept: "ANG", ref: "KW-771", desc: "Repair of the kitchen door", lines: [acc(db, "600-0003", 450000)] })), g = toGL(db, d); return { cb: d.no, glj: g.no, a3: net(db, "600-0003"), a5: net(db, "600-0005") }; },
+    todo: (db: DB, c: Ctx) => { const x = Number(c.a3) - net(db, "600-0003"), y = net(db, "600-0005") - Number(c.a5); return [...if1(y !== 450000, `Repair and Maintenance (600-0005) must go up by 450,000. Now it is ${money(y)}`), ...if1(x !== 450000, `IT Expense (600-0003) must go down by 450,000. Now it is ${money(x)}`), ...if1(doc(db, c, "cb")?.status !== "CLOSED", "The payment itself was correct. Do not change it"), ...if1(c.glj && doc(db, c, "glj")?.status !== "COMMITTED", `${c.glj} is a system journal and must stay COMMITTED`)]; },
   },
 };

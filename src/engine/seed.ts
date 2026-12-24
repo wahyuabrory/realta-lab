@@ -1,4 +1,4 @@
-import HOTEL from "#hotel";
+import HOTEL from "../hotel";
 import { roomsOf } from "../hotel/profile";
 import { FIRST, LAST } from "./names";
 import { rng } from "./quiz";

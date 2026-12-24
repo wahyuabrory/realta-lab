@@ -77,6 +77,8 @@ React and TypeScript in the browser, one Cloudflare Worker with a passcode, and 
 ```sh
 npx wrangler d1 create realta-lab          # put the new id in wrangler.jsonc
 npx wrangler d1 execute realta-lab --remote --file worker/schema.sql
+# Upgrading an older single-hotel database (table `state` -> `hotel`):
+npx wrangler d1 execute realta-lab --remote --file worker/migrate-hotel.sql
 npx wrangler secret put PASSCODE           # what you type on the first page
 npx wrangler secret put SESSION_KEY        # a long random text
 npm run deploy

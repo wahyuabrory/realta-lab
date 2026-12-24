@@ -1,4 +1,4 @@
-// Passcode gate, one saved practice hotel, and static files. Nothing is served before login except the login page.
+// Passcode gate, one saved copy of each practice hotel, and static files. Nothing is served before login except the login page.
 interface Env { ASSETS: Fetcher; DB: D1Database; PASSCODE: string; SESSION_KEY: string }
 const DAY = 86400, LIFE = 60 * DAY, MAX = 1_900_000;
 const enc = new TextEncoder();
@@ -6,9 +6,10 @@ const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16)
 const sign = async (key: string, msg: string) => hex(await crypto.subtle.sign("HMAC", await crypto.subtle.importKey("raw", enc.encode(key), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]), enc.encode(msg)));
 const same = (a: string, b: string) => { if (a.length !== b.length) return false; let x = 0; for (let i = 0; i < a.length; i++) x |= a.charCodeAt(i) ^ b.charCodeAt(i); return x === 0; };
 const json = (o: unknown, status = 200) => Response.json(o, { status, headers: { "cache-control": "no-store" } });
+const APP_CSP = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
 
 async function authed(req: Request, env: Env) {
-  const m = /(?:^|; )lab=(\d+)\.([0-9a-f]{64})/.exec(req.headers.get("cookie") ?? "");
+  const m = /(?:^|; )lab=(\d+)\.([0-9a-f]{64})(?:$|;)/.exec(req.headers.get("cookie") ?? "");
   return !!m && Number(m[1]) > Date.now() / 1000 && same(await sign(env.SESSION_KEY, `${m[1]}|${env.PASSCODE}`), m[2]!);
 }
 const page = (msg = "", status = 200) => new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Realta Lab</title><style>
@@ -21,11 +22,14 @@ button{cursor:pointer;color:#18181b;font-weight:500;border:1px solid oklch(.79 .
 
 async function login(req: Request, env: Env) {
   const ip = await sign(env.SESSION_KEY, req.headers.get("cf-connecting-ip") ?? "local"), t = Math.floor(Date.now() / 1000);
+  await env.DB.prepare("DELETE FROM tries WHERE until <= ?").bind(t).run();
   const row = await env.DB.prepare("SELECT n, until FROM tries WHERE ip = ?").bind(ip).first<{ n: number; until: number }>();
   if (row && row.n >= 8 && row.until > t) return page("Too many wrong tries. Wait 15 minutes.", 429);
-  const p = String((await req.formData()).get("p") ?? "");
+  let p = "";
+  try { p = String((await req.formData()).get("p") ?? ""); } catch { return page("Bad login request.", 400); }
   if (!same(await sign(env.SESSION_KEY, p.trim()), await sign(env.SESSION_KEY, env.PASSCODE))) {
-    await env.DB.prepare("INSERT INTO tries (ip, n, until) VALUES (?1, 1, ?2) ON CONFLICT(ip) DO UPDATE SET n = CASE WHEN until < ?3 THEN 1 ELSE n + 1 END, until = ?2").bind(ip, t + 900, t).run();
+    const next = await env.DB.prepare("INSERT INTO tries (ip, n, until) VALUES (?1, 1, ?2) ON CONFLICT(ip) DO UPDATE SET n = CASE WHEN until <= ?3 THEN 1 ELSE n + 1 END, until = ?2 RETURNING n").bind(ip, t + 900, t).first<{ n: number }>();
+    if (next && next.n >= 8) return page("Too many wrong tries. Wait 15 minutes.", 429);
     return page("Passcode is not correct.", 401);
   }
   await env.DB.prepare("DELETE FROM tries WHERE ip = ?").bind(ip).run();
@@ -35,22 +39,26 @@ async function login(req: Request, env: Env) {
 
 async function api(req: Request, env: Env, path: string) {
   if (path !== "/api/state") return json({ error: "Not found" }, 404);
+  const q = new URL(req.url).searchParams, id = q.get("h") ?? "sample"; // each hotel has its own row
+  if (!/^[a-z0-9-]{1,20}$/.test(id)) return json({ error: "Bad hotel" }, 400);
   if (req.method === "GET") {
-    const known = Number(new URL(req.url).searchParams.get("v") ?? -1), r = await env.DB.prepare("SELECT v FROM state WHERE id = 1").first<{ v: number }>();
+    const known = Number(q.get("v") ?? -1), r = await env.DB.prepare("SELECT v FROM hotel WHERE id = ?").bind(id).first<{ v: number }>();
     if (!r) return json({ v: 0, data: null });
     if (r.v === known) return json({ v: r.v });
-    const full = await env.DB.prepare("SELECT v, data FROM state WHERE id = 1").first<{ v: number; data: string }>();
+    const full = await env.DB.prepare("SELECT v, data FROM hotel WHERE id = ?").bind(id).first<{ v: number; data: string }>();
     return json({ v: full!.v, data: full!.data });
   }
   if (req.method === "PUT") {
-    if (req.headers.get("content-type") !== "application/json") return json({ error: "JSON only" }, 415);
-    const text = await req.text(); if (text.length > MAX) return json({ error: "Practice data is too big. Reset the hotel." }, 413);
+    if (!/^application\/json\b/i.test(req.headers.get("content-type") ?? "")) return json({ error: "JSON only" }, 415);
+    const len = Number(req.headers.get("content-length") ?? 0);
+    if (Number.isFinite(len) && len > MAX) return json({ error: "Practice data is too big. Reset the hotel." }, 413);
+    const text = await req.text(); if (enc.encode(text).byteLength > MAX) return json({ error: "Practice data is too big. Reset the hotel." }, 413);
     let b: { base?: unknown; data?: unknown }; try { b = JSON.parse(text); } catch { return json({ error: "Bad JSON" }, 400); }
-    if (typeof b.base !== "number" || typeof b.data !== "string") return json({ error: "Bad body" }, 400);
+    if (typeof b.base !== "number" || !Number.isInteger(b.base) || b.base < 0 || typeof b.data !== "string") return json({ error: "Bad body" }, 400);
     try { const d = JSON.parse(b.data); if (!Array.isArray(d?.rsv) || typeof d?.sysDate !== "string") throw 0; } catch { return json({ error: "Bad state" }, 400); }
     const r = b.base === 0
-      ? await env.DB.prepare("INSERT INTO state (id, v, data, at) VALUES (1, 1, ?1, ?2) ON CONFLICT(id) DO NOTHING").bind(b.data, new Date().toISOString()).run()
-      : await env.DB.prepare("UPDATE state SET v = v + 1, data = ?1, at = ?2 WHERE id = 1 AND v = ?3").bind(b.data, new Date().toISOString(), b.base).run();
+      ? await env.DB.prepare("INSERT INTO hotel (id, v, data, at) VALUES (?1, 1, ?2, ?3) ON CONFLICT(id) DO NOTHING").bind(id, b.data, new Date().toISOString()).run()
+      : await env.DB.prepare("UPDATE hotel SET v = v + 1, data = ?1, at = ?2 WHERE id = ?3 AND v = ?4").bind(b.data, new Date().toISOString(), id, b.base).run();
     return r.meta.changes ? json({ v: b.base + 1 }) : json({ error: "Newer data exists" }, 409);
   }
   return json({ error: "Method not allowed" }, 405);
@@ -61,10 +69,13 @@ export default {
     const u = new URL(req.url); let res: Response;
     if (u.pathname === "/login" && req.method === "POST") res = await login(req, env);
     else if (!(await authed(req, env))) res = u.pathname.startsWith("/api/") ? json({ error: "Login needed" }, 401) : page("", u.pathname === "/" ? 200 : 401);
-    else if (u.pathname === "/logout") res = new Response(null, { status: 303, headers: { location: "/", "set-cookie": "lab=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax" } });
+    else if (u.pathname === "/logout") res = req.method === "POST"
+      ? new Response(null, { status: 303, headers: { location: "/", "set-cookie": "lab=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax", "clear-site-data": '"cache", "storage"' } })
+      : new Response("Method Not Allowed", { status: 405, headers: { allow: "POST" } });
     else if (u.pathname.startsWith("/api/")) res = await api(req, env, u.pathname);
     else res = await env.ASSETS.fetch(req);
     const h = new Headers(res.headers); h.set("x-robots-tag", "noindex, nofollow"); h.set("x-content-type-options", "nosniff"); h.set("referrer-policy", "no-referrer"); h.set("x-frame-options", "DENY");
+    if (!h.has("content-security-policy") && (h.get("content-type") ?? "").includes("text/html")) h.set("content-security-policy", APP_CSP);
     if (res.ok && /^\/(guide|assets)\//.test(u.pathname)) h.set("cache-control", "private, max-age=604800");
     return new Response(res.body, { status: res.status, headers: h });
   },

@@ -1,5 +1,5 @@
 // Guided missions and IT incidents. A mission step is done when the same action is in the log.
-import HOTEL from "#hotel";
+import HOTEL from "../hotel";
 import { by, now, type DB, type LogRow, type Ticket } from "./db";
 
 /** p and a can have more than one value: "NAB00300|lab". u = people who may do this step in a story */

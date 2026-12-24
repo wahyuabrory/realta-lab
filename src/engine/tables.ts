@@ -1,6 +1,6 @@
 // Start data for the maintenance programs (…M…). The field names come from the guide, the rows are practice data.
 // First line of a block: program | fields. Next lines: rows. Edited rows are kept in db.rec[program].
-import HOTEL from "#hotel";
+import HOTEL from "../hotel";
 import { roomsOf, setupOf } from "../hotel/profile";
 import type { DB, Row } from "./db";
 export const key = (n: string) => n.toLowerCase().replace(/[^a-z0-9]+/g, "_").slice(0, 40);

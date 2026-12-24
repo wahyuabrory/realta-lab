@@ -4,10 +4,10 @@ import { by, fmtDate, need, type DB, type Row } from "../engine/db";
 import { choices, lookup, MASTERS } from "../engine/masters";
 import { defaultRange, REPORTS } from "../engine/reports2";
 import { Columns } from "./charts";
-import { ask, Bar, Btn, cols, Fields, Grid, Tabs, type F, type V } from "./kit";
+import { ask, Bar, Btn, cols, Fields, Grid, PracticeNote, Tabs, type F, type V } from "./kit";
 import { key, own, rec, tab, TABLES } from "../engine/tables";
 import { paper } from "./list";
-import { prog, run, say, useDb } from "./store";
+import { go, prog, run, say, useDb } from "./store";
 
 type P = { pid: string };
 interface SF { n: string; t: string; o?: string[]; src?: string; max?: number; h?: string }
@@ -31,11 +31,11 @@ function Chart({ rows, x, y, n }: { rows: V[]; x: string; y: string; n: string }
   return <Columns label={n} data={L.map((r) => ({ x: /^\d{4}-\d\d-\d\d$/.test(String(r[x])) ? fmtDate(String(r[x])).split("-").slice(0, 2).join(" ") : String(r[x]).slice(0, 14), v: { y: r[y] } }))} ser={[{ k: "y", n, c: 1 }]} />;
 }
 export function Report({ pid }: P) {
-  const db = useDb(), r = REPORTS[pid]!, keys = r.key?.[1](db) ?? [], [p, setP] = useState(() => ({ ...defaultRange(db), key: keys[0]?.code ?? "" })), [on, setOn] = useState(prog(pid)!.type === "I"); const range = r.params.includes("range"), asof = r.params.includes("asof");
-  const f: F[] = [...(r.key ? [{ k: "key", n: r.key[0], t: "look" as const, list: (d: DB) => r.key![1](d).map((x) => ({ v: x.code, n: x.name })) }] : []), ...(range ? [{ k: "from", n: "From Date", t: "date" as const }] : []), ...(range || asof ? [{ k: "to", n: asof ? "As of Date" : "To Date", t: "date" as const }] : [])];
+  const db = useDb(), r = REPORTS[pid]!, keys = r.key?.[1](db) ?? [], [p, setP] = useState(() => ({ ...defaultRange(db), key: keys[0]?.code ?? "", target: 35 })), [on, setOn] = useState(prog(pid)!.type === "I"); const range = r.params.includes("range"), asof = r.params.includes("asof"), target = r.params.includes("target");
+  const f: F[] = [...(r.key ? [{ k: "key", n: r.key[0], t: "look" as const, list: (d: DB) => r.key![1](d).map((x) => ({ v: x.code, n: x.name })) }] : []), ...(range ? [{ k: "from", n: "From Date", t: "date" as const }] : []), ...(range || asof ? [{ k: "to", n: asof ? "As of Date" : "To Date", t: "date" as const }] : []), ...(target ? [{ k: "target", n: "Target cost %", t: "num" as const }] : [])];
   const out = useMemo(() => (on ? r.run(db, p) : null), [on, db, p, r]);
   return <>{f.length > 0 && <Fields f={f} v={p} on={(v) => setP(v as typeof p)} />}<Bar><Btn kind="main" onClick={() => { if (range && p.from > p.to) return say("From Date is after To Date", true); setOn(true); run(pid, prog(pid)!.type === "R" ? "Print" : "Refresh", () => 0, { ok: "Data is up to date" }); }}>{prog(pid)!.type === "R" ? "Preview" : "Refresh"}</Btn>{out && <><Btn onClick={() => window.print()}>Print</Btn><Btn onClick={() => { const q = (x: unknown) => { let t = String(x ?? ""); if (typeof x === "string" && /^[=+\-@]/.test(t)) t = `'${t}`; return `"${t.replaceAll('"', '""')}"`; }; const u = URL.createObjectURL(new Blob([[out.cols.map((c) => q(c.n)), ...out.rows.map((y) => out.cols.map((c) => q(y[c.k])))].map((y) => y.join(",")).join("\r\n")], { type: "text/csv" })); const a = document.createElement("a"); a.href = u; a.download = `${pid}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(u), 1000); }}>Export</Btn></>}</Bar>
-    {out && <>{out.note && <p className="mute">{out.note}</p>}{out.chart && <Chart rows={out.rows} x={out.chart.x} y={out.chart.y} n={out.cols.find((c) => c.k === out.chart!.y)?.n ?? "Value"} />}<Grid cols={out.cols} rows={out.rows} total={out.rows.some((x) => x.h) || out.cols.some((x) => ["b", "end"].includes(x.k)) ? undefined : out.cols.filter((x) => x.t === "m" && !["adr", "revpar", "price", "cost", "rate", "nett"].includes(x.k)).map((x) => x.k)} empty="No data for this choice" /></>}</>;
+    {out && <>{out.note && <p className="mute">{out.note}</p>}{out.link && <p className="mute"><button type="button" className="link" onClick={() => go(out.link![0])}>{out.link[1]}</button></p>}{out.chart && <Chart rows={out.rows} x={out.chart.x} y={out.chart.y} n={out.cols.find((c) => c.k === out.chart!.y)?.n ?? "Value"} />}<Grid cols={out.cols} rows={out.rows} total={out.rows.some((x) => x.h) || out.cols.some((x) => ["b", "end"].includes(x.k)) ? undefined : out.cols.filter((x) => x.t === "m" && !["adr", "revpar", "price", "cost", "rate", "nett", "pot", "gap"].includes(x.k)).map((x) => x.k)} empty="No data for this choice" />{out.practice && <PracticeNote k={out.practice} />}</>}</>;
 }
 
 // setup screen: start rows come from tables.ts, more fields and buttons come from the official guide
@@ -62,5 +62,5 @@ export function Setup({ pid }: P) {
       {!locked && has(/^import/i) && <Btn onClick={() => ask("Import", [{ k: "t", n: "Rows", t: "area" }], {}, (x) => run(pid, "Import", (d) => { const L = String(x.t ?? "").split("\n").filter((y) => y.trim()); need(L.length, "Paste one or more rows"); for (const y of L) { const z = y.split(/\t|\|/).map((q) => q.trim()); put(d, Object.fromEntries(form.slice(0, z.length).map((f, i) => [f.k, f.t === "num" ? Number(z[i]) || 0 : z[i]]))); } return L.length; }, { ok: (n) => `${n} rows are imported` }), { ok: "Import", note: `Copy rows from Excel and paste them here. Column order: ${form.slice(0, 7).map((f) => f.n).join(", ")}` })}>Import</Btn>}
       {!locked && has(/^copy/i) && <Btn disabled={!cur} onClick={() => ask("Copy", form, { ...cur, [idk]: "" }, (x) => run(pid, "Copy", (d) => put(d, Object.fromEntries(form.map((f) => [f.k, x[f.k]])))), { ok: "Save", wide })}>Copy</Btn>}
       {has(/^translat/i) && <Btn disabled={!cur} onClick={() => ask("Translate", [{ k: "lang", n: "Language", t: "opts", o: [["ID", "Indonesian"], ["EN", "English"]] }, { k: "text", n: "Translated Description" }], (cur?._tr as V) ?? { lang: "ID" }, (x) => run(pid, "Translate", (d) => { need(x.text, 'Field "Translated Description" is required'); by(mine(d), "id", sel)!._tr = x; }, { key: String(cur![idk] ?? "") }), { ok: "Save" })}>Translate</Btn>}{btns.map((b) => <Btn key={b.n} title={b.h} disabled={!cur && (ON.test(b.n) || OFF.test(b.n))} onClick={() => press(b)}>{b.n}</Btn>)}</Bar>
-    <Grid cols={colsOf.length ? colsOf : cols("id:No|_by:User|_at:Date")} rows={rows} sel={sel} onSel={setSel} empty="No data yet. Use Add New." /></>;
+    <Grid cols={colsOf.length ? colsOf : cols("id:No|_by:User|_at:Date")} rows={rows} sel={sel} onSel={setSel} empty="No data yet. Use Add New." />{pid === "GLM00100" && <PracticeNote k="gl" />}</>;
 }

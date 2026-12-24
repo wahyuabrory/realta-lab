@@ -2,6 +2,7 @@ import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Check, CreditCard, Eye, KeyRound, ListFilter, LogIn, LogOut, MoreHorizontal, Pencil, Plus, Printer, RefreshCw, Search, Trash2, X, type LucideIcon } from "lucide-react";
 import { fmtDate, money, type DB } from "../engine/db";
 import { lookup } from "../engine/masters";
+import { PV, type PVKey } from "../engine/practice";
 import type { Col } from "../engine/reports2";
 import { barred, get, say, set, useDb, useS } from "./store";
 
@@ -45,7 +46,7 @@ export function Fields({ f, v, on }: { f: F[]; v: V; on: (v: V) => void }) {
 
 const NUM = new Set(["m", "n"]);
 const show = (v: unknown, t?: string): string => (v === undefined || v === null || v === "" ? "" : t === "m" ? money(Number(v)) : t === "d" ? fmtDate(String(v)) : typeof v === "boolean" ? (v ? "Yes" : "") : typeof v === "number" ? v.toLocaleString("en-US") : String(v));
-const TONE: Record<string, string> = { DRAFT: "dim", OPEN: "blue", SUBMITTED: "blue", APPROVED: "good", CLOSED: "", COMMITTED: "", REJECTED: "red", DELETED: "dim", VOID: "red", "In House": "good", Definite: "blue", Tentative: "amber", Cancel: "dim", "No Show": "red", Dirty: "red", Clean: "good", Inspected: "blue", Occupied: "amber", Open: "good", Reorder: "red", Registered: "good", "Check Out": "dim", Maintenance: "amber", Discrepancy: "red", Outstanding: "amber", Active: "good", Suspended: "red", Terminated: "dim", "Checked In": "good", "On Course": "blue" };
+const TONE: Record<string, string> = { DRAFT: "dim", OPEN: "blue", SUBMITTED: "blue", APPROVED: "good", CLOSED: "", COMMITTED: "", REJECTED: "red", DELETED: "dim", VOID: "red", "In House": "good", Definite: "blue", Tentative: "amber", Cancel: "dim", "No Show": "red", Dirty: "red", Clean: "good", Inspected: "blue", Occupied: "amber", Open: "good", Reorder: "red", Registered: "good", "Check Out": "dim", Maintenance: "amber", Discrepancy: "red", Outstanding: "amber", Active: "good", Suspended: "red", Terminated: "dim", "Checked In": "good", "On Course": "blue", Due: "amber", "Receipt made": "blue", Paid: "good", Higher: "amber", Lower: "good", Matched: "good", Choose: "amber", "Not in book": "red", Free: "dim" };
 export interface GridP { cols: Col[]; rows: V[]; id?: string; sel?: string | string[]; onSel?: (id: string, row: V) => void; onOpen?: (row: V) => void; empty?: string; total?: string[] }
 export function Grid({ cols, rows, id = "id", sel, onSel, onOpen, empty = "No data", total }: GridP) {
   const [q, setQ] = useState<Record<string, string>>({}), [sort, setSort] = useState<[string, number] | null>(null), [n, setN] = useState(100), [fil, setFil] = useState(false), [any, setAny] = useState("");
@@ -65,6 +66,7 @@ export const cols = (x: string): Col[] => x.split("|").map((y) => { const [k, n,
 export const Tabs = ({ list, cur, on }: { list: (string | [string, string])[]; cur: string; on: (x: string) => void }) => <div className="tabs" role="tablist">{list.map((x) => { const [k, n] = Array.isArray(x) ? x : [x, x]; return <button key={k} type="button" role="tab" tabIndex={k === cur ? 0 : -1} aria-selected={k === cur} onClick={() => on(k)}>{n}</button>; })}</div>;
 export const Bar = ({ children }: { children: ReactNode }) => <div className="bar">{children}</div>;
 export const Facts = ({ items }: { items: [string, ReactNode, string?][] }) => <dl className="facts">{items.map(([n, v, tone]) => <div key={n}><dt>{n}</dt><dd className={tone}>{v}</dd></div>)}</dl>;
+export const PracticeNote = ({ k }: { k: PVKey }) => <p className="note practice">{PV[k]}</p>;
 
 // one dialog for every program button: ask("Move Room", fields, start values, action)
 interface Ask { title: string; f: F[]; v: V; ok: string; note?: ReactNode; wide?: boolean; go: (v: V) => boolean | void }

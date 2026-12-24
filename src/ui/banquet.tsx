@@ -1,5 +1,5 @@
 // Banquet: reservation entry, function lists, operation, no show charge and venue maintenance.
-import { addDays, by, dt, fmtDate, money, need, nett, next, now, type DB } from "../engine/db";
+import { addDays, by, dt, fmtDate, fmtPeriod, money, need, nett, next, now, sum, type DB } from "../engine/db";
 import * as ac from "../engine/acct";
 import * as fo from "../engine/fo";
 import * as op from "../engine/ops";
@@ -39,3 +39,33 @@ export function Banquet({ pid }: { pid: string }) {
 export function BqNoShow({ pid }: { pid: string }) { return <List pid={pid} s={{ id: "no", tabs: ["No Show", "Cancel"], cols: "no:Event|name:Name|venue:Venue|date:Date:d|amt:Venue rate:m|chg:Charged|reason:Reason", rows: (d, t) => d.events.filter((e) => e.status === t).map((e) => ({ ...e, chg: e.charged ? "Yes" : "" })), empty: "No event in this list", acts: [{ n: "Add Charge", main: true, when: (r) => !r.charged, f: [{ k: "amt", n: "Charge Amount before service and tax", t: "num" }, { k: "m", n: "Paid By", t: "opts", o: ["Cash", "Credit Card", "City Ledger", "Bank Transfer"] }, { k: "ref", n: "Card No / Reference", show: (v) => v.m !== "City Ledger" && v.m !== "Cash" }, { k: "ar", n: "AR Account", t: "look", src: "Customer", show: (v) => v.m === "City Ledger" }], v: (d, r) => ({ amt: Math.round((r.amt * (Number(T(d, "BQM00100").find((x) => x.parameter === (r.status === "Cancel" ? "Cancellation Charge" : "No Show Charge"))?.value) || 100)) / 100), m: "Bank Transfer" }), run: (d, r, v) => op.bqNoShow(d, r.no, Number(v.amt) || 0, v.m, (v.m === "City Ledger" ? v.ar : v.ref) ?? "") }] }} />; }
 export function VenueMaint({ pid }: { pid: string }) { const f = (d: DB): F[] => [{ k: "venue", n: "Venue", t: "opts", o: pick(d, "BQM02100") }, { k: "maintenance_status", n: "Maintenance Status", t: "opts", o: ["Out of Order", "Under Construction", "General Cleaning"] }, { k: "from", n: "From", t: "date" }, { k: "to", n: "To", t: "date" }, { k: "remark", n: "Remark", t: "area" }], chk = (d: DB, v: V) => { need(v.venue, 'Field "Venue" is required'); need(v.to >= v.from, "Check the dates"); const e = d.events.find((x) => x.venue === v.venue && x.date >= v.from && x.date <= v.to && !["Cancel", "No Show", "Check Out"].includes(x.status)); need(!e, `${v.venue} has event ${e?.name} on ${fmtDate(e?.date)}`); };
   return <List pid={pid} s={{ cols: "id:Number|venue:Venue|maintenance_status:Maintenance status|from:From:d|to:To:d|remark:Remark", rows: (d) => see(d, pid).map((x) => ({ ...x })), empty: "No venue maintenance", acts: [{ n: "Add New", need: 0, main: true, f, v: (d) => ({ venue: "Meeting B", from: d.sysDate, to: d.sysDate, maintenance_status: "General Cleaning" }), run: (d, _r, v) => { chk(d, v); op.newRow(d, pid, "VM", v); } }, { n: "Edit", f, v: (_d, r) => r, run: (d, r, v) => { chk(d, v); Object.assign(rec(d, pid).find((x) => x.id === r.id)!, v); } }, { n: "Delete", bad: true, run: (d, r) => { d.rec[pid] = see(d, pid).filter((x) => x.id !== r.id); } }] }} />; }
+
+export function EventSchedule({ pid }: { pid: string }) {
+  const ST = ["All", ...FUT, "Registered", "Check Out", "Cancel", "No Show"];
+  const filt = (d: DB, p: V) => d.events.filter((e) => (p.status === "All" || !p.status || e.status === p.status) && (!p.company || e.customer === p.company) && (!p.name || e.name.toLowerCase().includes(String(p.name).toLowerCase())));
+  const s: Scr = {
+    tabs: ["Schedule", "Yearly", "List"],
+    filter: [{ k: "date", n: "Date", t: "date" }, { k: "status", n: "Status", t: "opts", o: ST }, { k: "company", n: "Company", t: "look" }, { k: "name", n: "Name" }],
+    init: (d) => ({ date: d.sysDate, status: "All", company: "", name: "" }),
+    cols: (t) => (t === "Schedule" ? "venue:Venue|from:From|to:To|name:Event|cust:Company|pax:Pax:n|status:Status" : t === "Yearly" ? "m:Month|n:Events:n|pax:Pax:n|tot:Total:m" : "no:Event|name:Name|cust:Company|date:Arrival:d|depN:Departure:d|venue:Venue|status:Status"),
+    rows: (d, t, p) => {
+      const L = filt(d, p), day = String(p.date || d.sysDate);
+      if (t === "Yearly") {
+        const y = day.slice(0, 4);
+        return Array.from({ length: 12 }, (_, i) => `${y}-${String(i + 1).padStart(2, "0")}`).map((m) => { const g = L.filter((e) => e.date.startsWith(m)); return { id: m, m: fmtPeriod(m), n: g.length, pax: sum(g, (e) => e.pax), tot: sum(g, op.evTotal) }; });
+      }
+      if (t === "List") return L.map((e) => ({ ...e, id: e.no, depN: dep(e), cust: by(d.companies, "code", e.customer)?.name ?? e.customer }));
+      const onDay = L.filter((e) => e.date <= day && dep(e) >= day).map((e) => ({ ...e, id: e.no, cust: by(d.companies, "code", e.customer)?.name ?? e.customer }));
+      const used = new Set(onDay.map((e) => e.venue)), free = (!p.company && !p.name && (p.status === "All" || !p.status)) ? T(d, "BQM02100").map((x) => String(x.venue_code)).filter((v) => !used.has(v)).map((venue) => ({ id: `FREE|${venue}`, venue, date: day, from: "", to: "", name: "", cust: "", pax: "", status: "Free", _free: true })) : [];
+      return [...onDay, ...free];
+    },
+    empty: "No event for this choice",
+    acts: [
+      { n: "New Reservation", need: 0, main: true, wide: true, f: evF, v: (d, r) => ({ date: r._free ? r.date : d.sysDate, from: "09:00", to: "16:00", venue: r._free ? r.venue : String(T(d, "BQM02100")[0]?.venue_code ?? ""), type: "MEET", layout: "Classroom", status: "Definite", pax: 20 }), run: (d, _r, v) => save(d, v), ok: "Event is saved" },
+      { n: "New Event", wide: true, when: (r) => !!r.no, f: evF, v: (_d, r) => ({ ...r, name: "", status: "Definite" }), run: (d, _r, v) => save(d, v), ok: "Event is saved" },
+      { n: "Retrieve", when: (r) => !!r.no, go: (r) => ["BQT01200", r.no] },
+      { n: "Refresh", need: 0, run: () => 0, ok: "Data is up to date" },
+    ],
+  };
+  return <List s={s} pid={pid} />;
+}

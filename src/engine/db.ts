@@ -14,7 +14,7 @@ export interface Rsv {
   notes: Note[]; traces: Note[]; msgs: Note[]; addCharges: { code: string; amt: number; desc: string; every: boolean }[];
   ciAt?: string; coAt?: string; keys: number; chargedTo?: string; log: string[]; cancelReason?: string; feeCharged?: boolean;
   /** share: the main guest and the sharers use one room; pct is the part of the room charge */
-  shareOf?: string; pct?: number; dayUse?: boolean; dayDone?: boolean; daily?: Record<string, number>; depReq?: { amt: number; due: string }; req?: string[]; att?: string[]; limit?: number; arch?: boolean;
+  shareOf?: string; pct?: number; dayUse?: boolean; dayDone?: boolean; daily?: Record<string, number>; depReq?: { amt: number; due: string }; req?: string[]; att?: string[]; limit?: number; cashOnly?: boolean; arch?: boolean;
 }
 export interface FolioLine { id: number; folio: string; split: string; date: string; at: string; code: string; desc: string; base: number; sc: number; tax: number; amt: number; pay?: string; ref: string; by: string; src?: string; void?: string; ar?: string; rev?: Record<string, number> }
 export interface EvLine { code: string; name: string; qty: number; price: number }
@@ -25,10 +25,10 @@ export interface BillItem { code: string; name: string; cat: string; qty: number
 export interface Bill { no: string; outlet: string; table: string; pax: number; date: string; at: string; room: string; zone: string; items: BillItem[]; billNo?: string; status: "Open" | "Billed" | "Settled" | "Void"; settle: { method: string; amt: number; ref: string; tips: number }[]; by: string; waiter: string; reason?: string; changes: string[]; disc?: string; card?: string; officer?: string; dept?: string; food?: number; bev?: number }
 export interface KOrder { id: number; bill: string; outlet: string; table: string; kitchen: string; at: string; items: string[]; status: "New" | "Cooking" | "Served" }
 export type DocStatus = "DRAFT" | "OPEN" | "SUBMITTED" | "APPROVED" | "COMMITTED" | "CLOSED" | "REJECTED" | "DELETED" | "VOID" | "HOLD" | "CANCEL";
-export interface DocLine { code: string; name: string; qty: number; price: number; amt: number; side?: "D" | "C"; memo?: string; ref?: string; done?: number; wh?: string }
+export interface DocLine { code: string; name: string; qty: number; price: number; amt: number; fc?: number; side?: "D" | "C"; memo?: string; ref?: string; done?: number; wh?: string }
 export interface Doc {
   no: string; pid: string; mod: string; date: string; dept: string; party: string; cash: string; ref: string; desc: string; status: DocStatus;
-  amount: number; tax: number; lines: DocLine[]; due?: string; paid: number; src?: string; wh?: string; whTo?: string; urgent?: boolean; reason?: string;
+  amount: number; tax: number; lines: DocLine[]; due?: string; paid: number; src?: string; wh?: string; whTo?: string; urgent?: boolean; reason?: string; cur?: string; fx?: number;
   every?: number; times?: number; applied?: number; recon?: boolean; by: string; at: string; log: string[]; chk?: "Bank In" | "Clear" | "Hold" | "Bounce";
   /** approval: need = positions that must sign, apv = signatures, wait = when a coworker answers, ask = question of the approver */
   need?: string[]; apv?: { pos: string; user: string; at: string; as?: string }[]; wait?: { u: string; at: string; n?: number }; ask?: { by: string; q: string }; note?: string;
@@ -68,7 +68,7 @@ export interface DB {
   suppliers: { code: string; name: string; cat: string; term: number; phone: string; status: string }[];
   customers: { code: string; name: string; type: string; term: number; limit: number; status: string }[];
   products: Product[]; warehouses: { code: string; name: string; dept: string }[]; moves: Move[];
-  docs: Doc[]; sj: SubJ[]; ia: IA[]; assets: Asset[]; budget: Record<string, number>;
+  docs: Doc[]; sj: SubJ[]; ia: IA[]; assets: Asset[]; budget: Record<string, number>; budgets?: Record<string, Record<string, number>>;
   events: { no: string; name: string; customer: string; venue: string; date: string; from: string; to: string; pax: number; layout: string; status: string; amt: number; charged?: boolean; menu?: EvLine[]; equip?: EvLine[]; labor?: EvLine[]; sub?: Row[]; instr?: Row[]; notes?: Row[]; type?: string; dep?: string; reason?: string; closedAt?: string }[];
   lostFound: Row[]; rec: Record<string, Row[]>; log: LogRow[]; devices: Device[]; tickets: Ticket[];
   /** record locks (SAM01300) and logins that did not close (SAM01500) */
@@ -100,7 +100,7 @@ export const dt = (iso?: string) => { if (!iso) return ""; const d = new Date(is
 export const next = (db: DB, k: string, pre: string, w = 5) => { const n = (db.seq[k] ?? 0) + 1; db.seq[k] = n; return pre + String(n).padStart(w, "0"); };
 export const SC = 0.1, TAX = 0.1; // 10% service, then 10% regional hotel tax on base + service
 export const nett = (base: number) => { const sc = Math.round(base * SC), tax = Math.round((base + sc) * TAX); return { base, sc, tax, amt: base + sc + tax }; };
-export const fromNett = (n: number) => { const base = Math.round(n / ((1 + SC) * (1 + TAX))), sc = Math.round(base * SC); return { base, sc, tax: n - base - sc, amt: n }; };
+export const fromNett = (n: number) => { const s = n < 0 ? -1 : 1, a = Math.abs(n); let base = Math.round(a / ((1 + SC) * (1 + TAX))); for (const c of [base, base - 1, base + 1]) if (c >= 0 && nett(c).amt === a) { base = c; break; } const sc = Math.round(base * SC); return { base: s * base, sc: s * sc, tax: s * (a - base - sc), amt: n }; };
 export const me = (db: DB) => db.users.find((u) => u.id === db.user) ?? db.users[0]!;
 export const by = <T, K extends keyof T>(a: T[], k: K, v: T[K]) => a.find((x) => x[k] === v);
 export function logAct(db: DB, pid: string, act: string, key = "", note = "") {

@@ -8,27 +8,31 @@ export const TYPE: Record<string, string> = Object.fromEntries(Object.entries({
   500020: "ICT01100", 500030: "ICT01200", 510010: "ICT02100", 520010: "ICT02200", 530010: "ICT03100", 540020: "ICT03200 ICT03300", 595010: "ICT04100 ICT04200", 110010: "PJT02200 PJT02300 APT00100", 120010: "PJT03200 PJT03300 PJT02400 APT00400 APT00500",
   180010: "CBT01400 APT00600 CBT00400 CBT02400", 190010: "CBT00200", 190020: "CBT02200", 190030: "CBT01200", 190040: "CBT03300", 200010: "FAT00100", 900010: "CBT00100 CBT01100 CBT02100", 900020: "CBT00300 CBT01300 CBT02300", 900030: "ART00100 ART00500 ART00800", 900040: "GLT00140 GLT00200", 900050: "RCT00100 RCT00200 ICT02300", 180020: "CBT01310 CBT01410 CBT02410",
 }).flatMap(([t, ids]) => ids.split(" ").map((i) => [i, t])));
-export interface Rule { id: string; type: string; seq: number; position: string; limit: number; repl: boolean }
+export interface Rule { id: string; type: string; seq: number; position: string; limit: number; repl: boolean; dept?: string }
 /** default rules: positions in order, with the limit in million rupiah. 0 is no limit */
 const DEF: Record<string, string> = {
   "400010 400050 400060 400065 400070": "DH 5|FC 25|GM 0", "410010 410050 410060 410065 410070": "PM 5|FC 25|GM 0", "500020 500030": "DH 0", "420010 425010 510010 520010 530010 540020 900050": "CC 0", 595010: "CC 1|FC 0", "110010 900010 900020 900030": "CA 0", "120010 900040": "FC 0",
   "180010 180020 190010 190020 190030 190040": "CA 5|FC 25|GM 0", 200010: "FC 25|GM 0",
 };
 export const RULES: Rule[] = Object.entries(DEF).flatMap(([ids, r]) => ids.split(" ").flatMap((type) => r.split("|").map((x, i) => { const [position, lim] = x.split(" "); return { id: `${type}-${i + 1}`, type, seq: i + 1, position: position!, limit: Number(lim) * 1e6, repl: position === "GM" || position === "FC" }; })));
-export const rulesOf = (db: DB, type: string) => ((db.rec.APVRULE as unknown as Rule[] | undefined) ?? RULES).filter((r) => r.type === type).sort((a, b) => a.seq - b.seq);
+export const rulesOf = (db: DB, type: string, dept?: string) => {
+  const all = ((db.rec.APVRULE as unknown as Rule[] | undefined) ?? RULES).filter((r) => r.type === type);
+  if (dept) { const own = all.filter((r) => r.dept === dept); if (own.length) return own.sort((a, b) => a.seq - b.seq); }
+  return all.filter((r) => !r.dept).sort((a, b) => a.seq - b.seq);
+};
 export const ownRules = (db: DB) => (db.rec.APVRULE as unknown as Rule[] | undefined) ?? ((db.rec.APVRULE = structuredClone(RULES) as never) as unknown as Rule[]);
 export const typeRow = (db: DB, code: string) => tab(db, "GSM01000").find((r) => String(r.code) === code);
 export const posName = (db: DB, p: string) => String(tab(db, "GSM05010").find((r) => r.code === p)?.description ?? p);
 /** users that hold a position for one department (GSM00900) */
-export const holders = (db: DB, pos: string, dept: string) => tab(db, "GSM00900").filter((r) => r.position === pos && ["All", dept].includes(String(r.department))).map((r) => String(r.user_id)).filter((u) => { const x = by(db.users, "id", u); return x && !x.inactive; });
+export const holders = (db: DB, pos: string, dept: string) => tab(db, "GSM00900").filter((r) => r.position === pos && ["All", dept].includes(String(r.department))).map((r) => String(r.user_id)).filter((u) => { const x = by(db.users, "id", u); return x && !x.inactive && !x.locked; });
 /** temporary replacements that are valid on the system date */
-export const standIns = (db: DB, pos: string) => (db.rec.APVSUB ?? []).filter((r) => r.position === pos && (!r.from || String(r.from) <= db.sysDate) && (!r.to || String(r.to) >= db.sysDate)).map((r) => String(r.user_id));
+export const standIns = (db: DB, pos: string) => (db.rec.APVSUB ?? []).filter((r) => r.position === pos && (!r.from || String(r.from) <= db.sysDate) && (!r.to || String(r.to) >= db.sysDate)).map((r) => String(r.user_id)).filter((u) => { const x = by(db.users, "id", u); return x && !x.inactive && !x.locked; });
 export const isSuper = (db: DB, u = db.user) => !!by(db.groups, "id", by(db.users, "id", u)?.group ?? "")?.mods.includes("*");
 
 /** the positions that must sign this document, fixed when it is sent. The requester never signs the own document: the next level does it */
 export function chainOf(db: DB, d: Doc): string[] {
   const t = TYPE[d.pid], row = t ? typeRow(db, t) : undefined; if (!t || row?.using_approval === "No") return [];
-  const R = rulesOf(db, t).filter((r) => holders(db, r.position, d.dept).length), mode = String(row?.approval_mode ?? "Hierarchy"); let L = R.map((r) => r.position);
+  const R = rulesOf(db, t, d.dept).filter((r) => holders(db, r.position, d.dept).length), mode = String(row?.approval_mode ?? "Hierarchy"); let L = R.map((r) => r.position);
   if (mode === "Hierarchy") { const i = R.findIndex((r) => !r.limit || d.amount < r.limit); if (i >= 0) L = L.slice(0, i + 1); }
   const rest = L.filter((p) => !holders(db, p, d.dept).includes(d.by)); if (rest.length || !L.length) return rest;
   const up = ["FC", "GM"].find((p) => holders(db, p, d.dept).length && !holders(db, p, d.dept).includes(d.by)); return up ? [up] : L;

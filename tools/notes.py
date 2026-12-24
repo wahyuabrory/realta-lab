@@ -1,24 +1,22 @@
 """Write the official guide as Markdown: one file per program, one index per module, and one index for all."""
 import json, pathlib, re, sys, collections, shutil
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
-from ocrtext import load
+from ocrtext import clean, load
 ROOT = pathlib.Path(__file__).parent.parent; OUT = pathlib.Path(sys.argv[1])
 BASE = "https://rhapsody.cloud.co.id/LIVE/RHAPSODY_HELP/en/"; LAB = sys.argv[2] if len(sys.argv) > 2 else ""
-MODS = dict(HT="Front Office", HS="Hospitality", CS="Cashier", HK="Housekeeping", PS="Point of Sales", BQ="Banquet", SM="Sales and Marketing", NA="Night Audit", IA="Income Audit", GL="General Ledger", AP="Accounts Payable", AR="Accounts Receivable", CB="Cash and Bank", FA="Fixed Asset", PJ="Purchasing", IC="Inventory", RC="Recipe Costing", GS="General Setup", SA="System Administrator", DF="Daily Flash", DR="Drill Report", GF="Golf", MB="Membership")
+MODS = dict(HT="Front Office", HS="Hospitality", CS="Cashier", HK="Housekeeping", PS="Point of Sales", BQ="Banquet", SM="Sales and Marketing", NA="Night Audit", IA="Income Audit", GL="General Ledger", AP="Accounts Payable", AR="Accounts Receivable", CB="Cash and Bank", FA="Fixed Asset", PJ="Purchasing", IC="Inventory", RC="Recipe Costing", GS="General Setup", SA="System Administrator", DF="Daily Flash", DR="Driving Range", GF="Golf", MB="Membership")
 TYPES = dict(M="Maintenance", T="Transaction", I="Inquiry", B="Batch", R="Report")
 ocr = load(); P = json.loads((ROOT / "source/programs.json").read_text()); NAME = {p["id"]: p["name"] for p in P}
 SIZE = {}
 for f in (ROOT / "source/pack").glob("*.json"):
     for h, x in json.loads(f.read_text()).items(): SIZE[h] = (x[2], x[3])
-def one(s):
-    s = re.sub(r"\s+", " ", s).strip()
-    s = re.sub(r"[\w.+-]*\(?@[\w.-]+\.\w+", "(e-mail)", s); s = re.sub(r"(?i)(password \| )(?=\S*[A-Z]*\d)[A-Z0-9]{5,}\b|(?<=Password \| )RGCRSV", "Password | (hidden)", s)  # the guide shows sample contact data: do not keep it
-    return re.sub(r"(?<![\d,-])(?:\+62|08)[\d -]{6,}\d?", "(phone)", s)
+def one(s): return clean(s)
 safe = lambda s: re.sub(r"[^\w &().-]", " ", s).strip()
 def fname(p): return f"{p['id']} {one(safe(p['name']))}.md"
 folder = lambda m: f"{m} {MODS[m]}"
 def pic(h, seen, cap=700):
     """Text of one picture. A picture that was already shown in the same note is only named."""
+    if not h or h not in SIZE: return "(picture is missing on the official site)"
     t = [one(x) for x in ocr.get(h, []) if one(x)]
     if not t: return ""
     w, hh = SIZE.get(h, (0, 0)); big = w > 330 and hh > 120
@@ -27,7 +25,7 @@ def pic(h, seen, cap=700):
 def label(h): t = ocr.get(h, []); return one(t[0].split(" | ")[0]).strip(" :.") if t else ""
 def sample(h): t = " ".join(ocr.get(h, [])).split(" | "); return one(" ".join(t[1:]))[:60] if len(t) > 1 else ""
 strs = lambda c: [one(x).replace("[tick]", "(tick)") for x in c if isinstance(x, str) and one(x)]
-imgs = lambda c: [x["i"] for x in c if isinstance(x, dict) and x["i"]]
+imgs = lambda c: [x["i"] for x in c if isinstance(x, dict) and "i" in x]
 def note(p):
     L = [f"# {p['id']} {p['name']}", "", f"Module: {p['mod']} {MODS[p['mod']]} | Type: {TYPES[p['type']]} | [Official page with pictures]({BASE}{p['url']})" + (f" | [Practice in Realta Lab]({LAB}/#/{p['id']})" if LAB else ""), "", one(p["desc"]), ""]
     seen = set()
@@ -41,13 +39,15 @@ def note(p):
                 pics = [x for x in (pic(h, seen) for c in r for h in imgs(c)) if x]
                 if not txt and not pics: continue
                 if txt or not n: n += 1; L.append(f"{n}. {txt[0] if txt else 'See the screen.'}"); L += [f"   - {x}" for x in txt[1:]]; L += [f"   - Screen text: {x}" for x in pics]
+                else: L += [f"   - Screen text: {x}" for x in pics]
             L.append("")
         elif T.startswith("Field") or re.match(r"(\w+ )?Button", T):
             L += [f"## {T}", ""]
             for r in rows:
                 hs = [h for c in r[:1] for h in imgs(c)]; txt = [x for c in r for x in strs(c)]
                 if not hs and not txt: continue
-                nm = label(hs[0]) if hs else ""; sm = sample(hs[0]) if hs and T.startswith("Field") else ""
+                miss = hs and (not hs[0] or hs[0] not in SIZE)
+                nm = "(picture is missing on the official site)" if miss else (label(hs[0]) if hs else ""); sm = "" if miss else (sample(hs[0]) if hs and T.startswith("Field") else "")
                 L.append(f"- **{nm or 'Picture without text'}**" + (f" (example: {sm})" if sm else "") + (": " + " ".join(txt) if txt else ""))
             L.append("")
         else:
@@ -79,8 +79,11 @@ START = f"""# START HERE: Realta Rhapsody guide
 This folder is the full official Rhapsody help site as text. It has {len(P)} programs in {len(mods)} modules, and the text inside {sum(1 for h in ocr if ocr[h])} pictures.
 
 - Find a program: open [All programs](<All programs.md>) and search a code or a word.
-- See how modules connect, or solve an IT problem: open [Main flows](<Main flows.md>).
+- See how modules, departments and programs connect: open [Connections](<Connections.md>).
+- Follow a process step by step, or solve an IT problem: open [Main flows](<Main flows.md>).
 - Read one program: open its note. It has the screen text, fields, buttons, and steps.
+- See the original pictures: open the folder `PDF with pictures`. It has one PDF for each module, and the bookmarks of the PDF have the program codes.
+- Read with links and a graph: open this folder as a vault in Obsidian. `[[name]]` is a link to another note.
 - Practise with fake data: {LAB or 'Realta Lab'}
 
 ## Read a program code
@@ -97,12 +100,12 @@ This folder is the full official Rhapsody help site as text. It has {len(P)} pro
 
 - Source: {BASE} (help version for Rhapsody). Your hotel can use a different version or setup. If a screen is different, trust the screen.
 - Text from pictures was read by software. Small letters can be wrong, for example `O` and `0`. Open the official page link to see the picture.
-- 13 pictures are missing on the official site.
-- Sample e-mails and phone numbers from the pictures are removed.
+- 13 picture references across 10 programs are missing on the official site.
+- Sample e-mails, phone numbers, ID numbers, tax IDs and bank account numbers from the pictures are removed.
 - UltraRemote has no page in this help site.
 
 ## For an agent
 
-Search with `grep -ril "<word>" "Realta Guide"`. Read `Main flows.md` first for a process question. Then open only the program notes that you need. Say the program code in the answer.
+Search with `grep -ril "<word>" "Realta Guide"`. Read `Connections.md` first for a question about modules or departments, and `Main flows.md` for a process question. `[[X]]` opens the note `X.md`: find it with `find . -name "X.md"`. The "Connections" part at the top of a program note names the steps before and after, the setup, the correction and the reports, so follow those links before you search more. Say the program code in the answer.
 """
 (OUT / "START HERE.md").write_text(START); (OUT / "Main flows.md").write_text((ROOT / "tools/flows.md").read_text())

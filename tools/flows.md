@@ -86,3 +86,47 @@ Soft close can be cancelled with Cancel Last Soft Close. A closed period stops n
 | Who changed this data | Changes button in the program, `SAI00100` Program History | Read the user and time |
 
 These steps change live data in the hotel. Do them in production only with permission. Practise them in Realta Lab first.
+
+## 9. Group and event
+
+1. `SMT00100` Sales Call, then `SMM00110` Company: record the customer.
+2. Rooms: `HTT11101` Hotel Group Reservation, `HTT11110` Group Reservation, then `HTT06100` Reservation With Rooming List for the names.
+3. Arrival: `HTT11102` Hotel Group Reception.
+4. Event: `BQI00100` Venue Availability, then `BQT01200` Banquet Reservation Entry.
+5. `BQR00500` Event Order tells each department what to prepare. (inference)
+6. `BQT01102` Banquet Operation Function: run the event and its folio.
+
+## 10. A company pays later (City Ledger)
+
+1. `HTT01102` FIT Reception Function: Payment with City Ledger.
+2. `CSR00300` City Ledger Transfer shows these payments.
+3. After the night audit and income audit, accounting sees the debt in `ART00100` Customer Transaction. (inference)
+4. `ARR01200` Print Statement Of Account: send it to the customer. `ARR01100` AR Age Analysis shows who is late.
+5. `CBT01300` Wire Transfer Receive From Customer: the customer pays.
+
+## 11. Menu, recipe and stock
+
+1. `GSM04300` Product Master: the ingredient.
+2. `RCM00600` Recipe Master: the ingredients of one dish.
+3. `PSM00500` Service Table and `PSM00700` Outlet Master: the menu item and where it is sold.
+4. `RCM00800` Recipe In Outlet Service: connect the dish to the menu item.
+5. `RCM00900` Recipe Inventory Deduction: choose what a sale cuts from stock.
+6. `ICR06100` FB Reconciliation compares the use with the sales.
+
+## 12. Fixed asset
+
+1. `FAT00100` Acquisition: record the asset.
+2. `FAT00200` Asset Manager: see and manage it. `FAR01600` prints the label.
+3. `FAB00100` FA Automatic Depreciation: each month.
+4. `FAB00200` FA Physical Count, then `FAR04100` for the differences.
+5. `FAT00700` Discard or `FAT00800` FA Sale: the end of the asset.
+
+## 13. User and approval setup (IT)
+
+1. `SAM01100` Menu Access: make a menu with programs and rights.
+2. `SAM01200` User Profile: make the user, then assign the company and the menu.
+3. `GSM05010` Approval Position Table: make the position.
+4. `GSM00900` Transaction Approval Position: put the users in the position.
+5. `GSM01000` Transaction Master: choose who approves each transaction, and its number format.
+
+If nobody can approve a document, check steps 3 to 5. (inference)
