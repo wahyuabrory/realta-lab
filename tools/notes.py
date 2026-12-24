@@ -95,7 +95,7 @@ This folder is the full official Rhapsody help site as text. It has {len(P)} pro
 
 ## Limits
 
-- Source: {BASE} (help version for Rhapsody). the hotel can use a different version or setup. If a screen is different, trust the screen.
+- Source: {BASE} (help version for Rhapsody). Your hotel can use a different version or setup. If a screen is different, trust the screen.
 - Text from pictures was read by software. Small letters can be wrong, for example `O` and `0`. Open the official page link to see the picture.
 - 13 pictures are missing on the official site.
 - Sample e-mails and phone numbers from the pictures are removed.

@@ -7,3 +7,5 @@ public/guide/
 *.log
 PASSCODE.txt
 .secrets.json
+private/
+__pycache__/
