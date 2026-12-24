@@ -1,5 +1,5 @@
 import { Component, useEffect, useMemo, useRef, useState, type FC, type ReactNode } from "react";
-import { ArrowUpRight, BookOpen, CalendarDays, ChevronRight, Keyboard, Moon, PanelLeft, Search, Sun, Target, UserRound, X } from "lucide-react";
+import { BookOpen, CalendarDays, ChevronRight, Keyboard, Moon, PanelLeft, Search, Sun, Target, UserRound, X } from "lucide-react";
 import { addDays, by, fmtDate, need, nights, now, sum, type Room } from "../engine/db";
 import * as ac from "../engine/acct";
 import { TX } from "../engine/acct";
@@ -19,11 +19,11 @@ import { Club, CLUB } from "./club";
 import { PaperHost } from "./list";
 import { Guide } from "./guide";
 import { ask, AskHost, Bar, Btn } from "./kit";
-import { Bars, Columns, Legend, short, type Ser } from "./charts";
+import { Dashboard } from "./dash";
 import { Icon, Logo } from "./icons";
 import { Keys } from "./keys";
 import { Lab } from "./lab";
-import { hue, HUE } from "./hue";
+import { hue } from "./hue";
 import { Count, Learn, Player, Shift, Tag } from "./game";
 import { ApprovalSetup, Desk, Duties, People, StoryBar } from "./office";
 import HOTEL from "#hotel";
@@ -41,7 +41,7 @@ const SCREENS: Record<string, S> = Object.fromEntries([
 const screen = (id: string): S => SCREENS[id] ?? (MASTERS[id] ? Master : REPORTS[id] ? Report : Setup);
 
 class Safe extends Component<{ children: ReactNode }, { e: string }> { state = { e: "" }; static getDerivedStateFromError(e: unknown) { return { e: String(e) }; } render() { return this.state.e ? <div className="pad"><p className="red">This screen has an error: {this.state.e}</p><Btn onClick={() => this.setState({ e: "" })}>Try again</Btn></div> : this.props.children; } }
-const I = { size: 18, strokeWidth: 1.5, "aria-hidden": true } as const, mhue = (m?: string) => ({ "--h": m && AREA_OF[m] ? HUE[AREA_OF[m]] : 80 }) as React.CSSProperties;
+const I = { size: 18, strokeWidth: 1.5, "aria-hidden": true } as const, mhue = (m?: string) => hue(m ? AREA_OF[m] : undefined);
 
 function login() {
   ask("Log in", [{ k: "id", n: "User", t: "look", src: "User", list: (d) => d.users.map((u) => ({ v: u.id, n: `${u.name}, ${u.pos}` })) }, { k: "pw", n: "Password", t: "password" }], {}, (v) => {
@@ -74,22 +74,6 @@ function Side() {
     <div className="tree"><section className="mainnav">{NAV.map(([k, n]) => <button key={k} type="button" className="mod" title={menu ? undefined : n} aria-current={cur === k ? "page" : undefined} style={hue()} onClick={() => go(k)}><Icon n={k} /><span>{n}</span>{k === "desk" && <Badge />}</button>)}</section>
       {GROUPS.map(([g, all]) => [g, all.split(" ").filter((m) => can.some((p) => p.mod === m) || now1 === m)] as const).filter((x) => x[1].length).map(([g, L]) => <section key={g}><h3>{g}</h3>{L.map((m) => <div key={m} style={mhue(m)}><button type="button" className={`mod ${now1 === m ? "here" : ""}`} title={menu ? undefined : MODS[m]} aria-label={MODS[m]} aria-expanded={menu && mod === m} onClick={() => pick(m)}><Icon n={m} /><span>{MODS[m]}</span><ChevronRight {...I} size={16} /></button>{menu && mod === m && <div className="rise sub">{Object.entries(TYPES).map(([t, tn]) => { const P = can.filter((p) => p.mod === m && p.type === t); return P.length > 0 && <div key={t}><h4>{tn}</h4><ul>{P.map((p) => <li key={p.id}><button type="button" aria-current={cur === p.id ? "page" : undefined} title={p.desc} onClick={() => go(p.id)}><span>{p.name}</span><span className="code">{p.id}</span></button></li>)}</ul></div>; })}</div>}</div>)}</section>)}</div>
     <div className="sfoot"><Btn kind="bare" className="fold" aria-label={menu ? "Make the sidebar narrow" : "Make the sidebar wide"} title={menu ? "Narrow sidebar" : "Wide sidebar"} onClick={toggleMenu}><PanelLeft {...I} /></Btn><Btn kind="bare" className="keysbtn" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)" onClick={() => dispatchEvent(new KeyboardEvent("keydown", { key: "?" }))}><Keyboard {...I} /></Btn><Theme /></div></nav>{menu && <button type="button" className="shade" aria-label="Hide programs" onClick={toggleMenu} />}</>;
-}
-const REV: Ser[] = [{ k: "room", n: "Room", c: 1 }, { k: "fb", n: "Food and beverage", c: 2 }, { k: "oth", n: "Other", c: 3 }], OCC: Ser[] = [{ k: "pct", n: "of the rooms", c: 1 }], day1 = (d: string) => fmtDate(d).split("-").slice(0, 2).join(" ");
-const Panel = ({ t, pid, children, foot }: { t: string; pid: string; children: ReactNode; foot?: ReactNode }) => <section className="panel"><header><h3>{t}</h3><Btn kind="bare" aria-label={`Open ${pid} ${prog(pid)?.name}`} title={`Open ${pid} ${prog(pid)?.name}`} onClick={() => go(pid)}><ArrowUpRight {...I} /></Btn></header>{children}{foot}</section>;
-/** the hotel in four pictures. All numbers come from the same functions as the reports */
-function Dashboard() {
-  const db = useDb(), [n, setN] = useState(14), d = db.sysDate, sell = db.rooms.filter((r) => !fo.maintOn(db, r.no, d)).length, book = (x: string) => db.rsv.filter((r) => !r.shareOf && ["In House", "Definite", "Tentative"].includes(r.status) && r.arr <= x && r.dep > x).length;
-  const occ = useMemo(() => Array.from({ length: 14 }, (_, i) => addDays(d, i - 6)).map((x) => ({ x: day1(x), v: { pct: x < d ? fo.stats(db, x).pct : sell ? Math.min(100, (book(x) / sell) * 100) : 0 } })), [db]);
-  const rows = useMemo(() => REPORTS.DFR01000!.run(db, { from: addDays(d, -2 * n), to: addDays(d, -1), key: "" }).rows, [db, n]), by1 = new Map(rows.map((r) => [String(r.date), r])), v = (x: string) => { const r = by1.get(x), m = (k: string) => Number(r?.[k]) || 0; return { room: m("room"), fb: m("food") + m("bev"), oth: m("oth") }; };
-  const rev = Array.from({ length: n }, (_, i) => addDays(d, i - n)).map((x) => ({ x: day1(x), v: v(x) })), T = (L: string[]) => sum(L.map(v), (x) => x.room + x.fb + x.oth), now2 = T(Array.from({ length: n }, (_, i) => addDays(d, i - n))), old = T(Array.from({ length: n }, (_, i) => addDays(d, i - 2 * n))), diff = old ? ((now2 - old) / old) * 100 : null;
-  const floors = [...new Set(db.rooms.map((r) => r.floor))].sort().reverse(), st = (r: Room) => (fo.maintOn(db, r.no, d) ? "Maintenance" : fo.occupant(db, r.no) ? "Occupied" : r.hk === "Dirty" ? "Dirty" : "Ready"), S = ["Ready", "Occupied", "Dirty", "Maintenance"], cnt = (x: string) => db.rooms.filter((r) => st(r) === x).length;
-  const cash = sum(db.cashbanks, (c) => ac.ledgerOf(db, c.acc, "2000-01-01", d).end), stock = sum(db.products, (p) => ac.onHand(p) * p.cost);
-  return <section className="dash"><div className="duo"><h2>Your hotel on {fmtDate(d)}</h2><div className="seg" role="group" aria-label="Revenue period">{[7, 14, 30].map((x) => <button key={x} type="button" aria-pressed={n === x} onClick={() => setN(x)}>{x} days</button>)}</div></div>
-    <div className="panels"><Panel t="Occupancy" pid="HTR07100" foot={<Legend ser={[]}><span><i className="s1" />Sold</span><span><i className="s1 soft" />Booked, from today</span></Legend>}><p className="fig">{Math.round(occ[6]!.v.pct)}%<small>{book(d)} of {sell} rooms tonight</small></p><Columns label="Occupancy for each night" data={occ} ser={OCC} max={100} fmt={(x) => `${Math.round(x)}%`} soft={(i) => i >= 6} mark={6} /></Panel>
-      <Panel t={`Revenue, last ${n} days`} pid="DFR01000" foot={<Legend ser={REV} />}><p className="fig">{short(now2)}<small>{diff === null ? "Rp, before service and tax" : <><span className={diff < 0 ? "red" : "good"}>{diff < 0 ? "Down" : "Up"} {Math.abs(diff).toFixed(0)}%</span> from the {n} days before</>}</small></p><Columns label="Revenue for each day" data={rev} ser={REV} /></Panel>
-      <Panel t="Rooms now" pid="HKT00100" foot={<p className="legend">{S.map((x) => <span key={x}><i className={`rm ${x}`} />{x} {cnt(x)}</span>)}</p>}><div className="floors">{floors.map((f) => <div key={f}><span>{f}</span>{db.rooms.filter((r) => r.floor === f).map((r) => <button key={r.no} type="button" className={`rm ${st(r)}`} title={`${r.no}, ${r.type}, ${st(r)}`} aria-label={`Room ${r.no}, ${st(r)}`} onClick={() => go(fo.occupant(db, r.no) ? "HTT01102" : "HKT00100")}>{r.no.slice(-2)}</button>)}</div>)}</div></Panel>
-      <Panel t="Where the money is" pid="GLR00400" foot={<span className="mute">Rupiah on the system date</span>}><Bars on={go} rows={[{ n: "Cash and bank", v: cash, pid: "CBR00300" }, { n: "Guest ledger", v: fo.ledger(db, d).end, pid: "NAR00100" }, { n: "Customers owe the hotel", v: ac.partyBal(db, "AR"), pid: "ARR01100" }, { n: "Stock", v: stock, pid: "ICI00100" }, { n: "The hotel owes suppliers", v: ac.partyBal(db, "AP"), pid: "APR01100" }].map((x) => ({ ...x, pid: prog(x.pid) ? x.pid : "GLR00400" }))} /></Panel></div></section>;
 }
 function Home() {
   const db = useDb(), u = by(db.users, "id", db.user)!, d = db.sysDate, tk = db.tickets.filter((t) => t.open).length, h = new Date().getHours();
