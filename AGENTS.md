@@ -4,7 +4,7 @@ Practice copy of Realta Rhapsody, a hotel system. The learner trusts it, so a wr
 
 ## Truth
 
-- The official guide decides names, codes, buttons, fields and flow. Look up a program in `public/spec/<module>.json` before you change it. Keep the exact program code and button text: missions, stories, button access and `src/gen/buttons.json` match on them.
+- The official guide decides names, codes, buttons, fields and flow. Look up a program in `public/spec/<module>.json` before you change it. Git ignores that folder and `public/guide`, because the text and pictures belong to Realta. The scripts in `tools` make them (see README). Keep the exact program code and button text: missions, stories, button access and `src/gen/buttons.json` match on them.
 - The guide does not give approval limits, coworker checks, prices or transaction types that start with 9. These are practice values. Say so in the screen text and in reports.
 - Everything outside Rhapsody (IT lab, stories, cases, game, `Work as`) stays outside the program screens.
 

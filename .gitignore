@@ -2,6 +2,7 @@ node_modules/
 dist/
 source/
 public/guide/
+public/spec/
 .wrangler/
 .dev.vars
 *.log
