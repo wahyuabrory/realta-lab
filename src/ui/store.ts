@@ -178,8 +178,8 @@ export async function useSpare() {
 }
 
 // cloud: optimistic version number; conflicts keep both copies until the user chooses
-let st = 0, busy = false;
-const later = () => { clearTimeout(st); st = window.setTimeout(push, 1200); };
+let st = 0, busy = false, lastPullAt = 0;
+const later = () => { clearTimeout(st); st = window.setTimeout(push, 2500); };
 async function push() {
   if (!s.me || s.clash) return;
   if (busy) return later(); if (!s.dirty) return; busy = true; set({ sync: "saving" }); const sent = s.db;
@@ -205,6 +205,9 @@ async function push() {
 export { push as saveNow };
 export async function pull(force = false) {
   if (!s.me || s.clash || busy || (s.dirty && !force)) return;
+  const nowMs = Date.now();
+  if (!force && nowMs - lastPullAt < 3000) return;
+  lastPullAt = nowMs;
   try {
     const r = await fetch(`/api/state?h=${HOTEL.id}&v=${force ? -1 : s.v}`); if (r.status === 401) return set({ sync: "login" }); if (!r.ok) throw 0;
     const j = (await r.json()) as { v: number; data?: string | null };

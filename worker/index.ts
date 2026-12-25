@@ -19,23 +19,28 @@ const isJson = (req: Request) => /^application\/json\b/i.test(req.headers.get("c
 const hash = (env: Env, name: string, pass: string) => sign(env.SESSION_KEY, `pw|${name}|${pass}`);
 /** 12 characters from 32 signs: 60 bits. No l and no o, because they look like 1 and 0 */
 const newPass = () => [...crypto.getRandomValues(new Uint8Array(12))].map((x) => "abcdefghijkmnpqrstuvwxyz23456789"[x & 31]).join("").replace(/(.{4})(?=.)/g, "$1-");
-/** the hotels of this build (vite.config.ts writes the file) */
-const hotels = async (req: Request, env: Env) => (await (await env.ASSETS.fetch(new URL("/hotel/index.json", req.url))).json()) as Info[];
+/** the hotels of this build (vite.config.ts writes the file); cached per isolate since assets are immutable per deploy */
+let cachedHotels: Info[] | null = null;
+const hotels = async (req: Request, env: Env) => cachedHotels ?? (cachedHotels = (await (await env.ASSETS.fetch(new URL("/hotel/index.json", req.url))).json()) as Info[]);
 const person = (env: Env, name: string) => env.DB.prepare("SELECT * FROM user WHERE name = ?").bind(name).first<Row>();
 const meOf = async (req: Request, env: Env, name: string, may: string): Promise<Me> => { const L = await hotels(req, env); return { name, admin: name === ADMIN, hotels: name === ADMIN ? L : L.filter((h) => may.split(" ").includes(h.id)) }; };
 /** the password is part of the signature, so a new password ends the old sessions */
 const seal = (env: Env, name: string, exp: string, pass: string) => sign(env.SESSION_KEY, `${name}|${exp}|${pass}`);
 
-async function whoami(req: Request, env: Env): Promise<Me | null> {
+async function sessionOf(req: Request, env: Env): Promise<{ name: string; hotels: string } | null> {
   const m = /(?:^|; )lab=([a-z0-9-]+)\.(\d+)\.([0-9a-f]{64})(?:$|;)/.exec(req.headers.get("cookie") ?? "");
   if (!m || Number(m[2]) <= Date.now() / 1000) return null;
   const u = m[1] === ADMIN ? { pass: env.PASSCODE, hotels: "", off: 0 } : await person(env, m[1]!);
-  return u && !u.off && same(await seal(env, m[1]!, m[2]!, u.pass), m[3]!) ? meOf(req, env, m[1]!, u.hotels) : null;
+  return u && !u.off && same(await seal(env, m[1]!, m[2]!, u.pass), m[3]!) ? { name: m[1]!, hotels: u.hotels } : null;
+}
+
+async function whoami(req: Request, env: Env): Promise<Me | null> {
+  const s = await sessionOf(req, env);
+  return s ? meOf(req, env, s.name, s.hotels) : null;
 }
 
 async function login(req: Request, env: Env) {
   const ip = await sign(env.SESSION_KEY, req.headers.get("cf-connecting-ip") ?? "local"), t = Math.floor(Date.now() / 1000), wait = () => json({ error: "Too many wrong tries. Wait 15 minutes" }, 429);
-  await env.DB.prepare("DELETE FROM tries WHERE until <= ?").bind(t).run();
   const row = await env.DB.prepare("SELECT n, until FROM tries WHERE ip = ?").bind(ip).first<{ n: number; until: number }>();
   if (row && row.n >= 8 && row.until > t) return wait();
   const b = (await req.json().catch(() => null)) as { name?: unknown; pass?: unknown } | null, name = String(b?.name ?? "").trim().toLowerCase(), pass = String(b?.pass ?? "").trim();
@@ -45,7 +50,7 @@ async function login(req: Request, env: Env) {
     return next && next.n >= 8 ? wait() : json({ error: "Username or password is not correct" }, 401);
   }
   if (u.off) return json({ error: "This account is off. Ask the admin" }, 403);
-  await env.DB.prepare("DELETE FROM tries WHERE ip = ?").bind(ip).run();
+  if (row) await env.DB.prepare("DELETE FROM tries WHERE ip = ?").bind(ip).run();
   const exp = String(t + LIFE), res = json(await meOf(req, env, name, u.hotels));
   res.headers.set("set-cookie", `lab=${name}.${exp}.${await seal(env, name, exp, name === ADMIN ? env.PASSCODE : u.pass)}; Path=/; Max-Age=${LIFE}; HttpOnly; Secure; SameSite=Lax`);
   return res;
@@ -85,7 +90,12 @@ async function api(req: Request, env: Env, path: string) {
   if ((q.get("u") ?? me.name) !== me.name) return json({ error: "Another person logged in" }, 401); // another tab changed the account
   if (!me.hotels.some((h) => h.id === id)) return json({ error: "Your account cannot open this hotel" }, 403);
   if (req.method === "GET") {
-    const known = Number(q.get("v") ?? -1), r = await env.DB.prepare("SELECT v FROM hotel WHERE id = ?").bind(id).first<{ v: number }>();
+    const known = Number(q.get("v") ?? -1);
+    if (known < 0) {
+      const full = await env.DB.prepare("SELECT v, data FROM hotel WHERE id = ?").bind(id).first<{ v: number; data: string }>();
+      return full ? json({ v: full.v, data: full.data }) : json({ v: 0, data: null });
+    }
+    const r = await env.DB.prepare("SELECT v FROM hotel WHERE id = ?").bind(id).first<{ v: number }>();
     if (!r) return json({ v: 0, data: null });
     if (r.v === known) return json({ v: r.v });
     const full = await env.DB.prepare("SELECT v, data FROM hotel WHERE id = ?").bind(id).first<{ v: number; data: string }>();
@@ -113,10 +123,11 @@ export default {
     if (path.startsWith("/api/")) res = await api(req, env, path);
     else if (PUBLIC.test(path)) res = await env.ASSETS.fetch(req);
     else if (!own && !GUIDE.test(path)) res = json({ error: "Not found" }, 404);
-    else { const me = await whoami(req, env); res = !me ? json({ error: "Login needed" }, 401) : own && !me.hotels.some((x) => x.id === own) ? json({ error: "Your account cannot open this hotel" }, 403) : await env.ASSETS.fetch(req); }
+    else if (own) { const me = await whoami(req, env); res = !me ? json({ error: "Login needed" }, 401) : !me.hotels.some((x) => x.id === own) ? json({ error: "Your account cannot open this hotel" }, 403) : await env.ASSETS.fetch(req); }
+    else { const s = await sessionOf(req, env); res = !s ? json({ error: "Login needed" }, 401) : await env.ASSETS.fetch(req); }
     const h = new Headers(res.headers); h.set("x-robots-tag", "noindex, nofollow"); h.set("x-content-type-options", "nosniff"); h.set("referrer-policy", "no-referrer"); h.set("x-frame-options", "DENY");
     if (!h.has("content-security-policy") && (h.get("content-type") ?? "").includes("text/html")) h.set("content-security-policy", APP_CSP);
-    if (own) h.set("cache-control", "no-store"); else if (res.ok && /^\/(guide|assets)\//.test(path)) h.set("cache-control", "private, max-age=604800");
+    if (own) h.set("cache-control", "no-store"); else if (res.ok && /^\/(guide|spec|assets)\//.test(path)) h.set("cache-control", "private, max-age=604800");
     return new Response(res.body, { status: res.status, headers: h });
   },
 } satisfies ExportedHandler<Env>;
